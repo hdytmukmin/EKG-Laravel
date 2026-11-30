@@ -9,6 +9,8 @@ use Throwable;
 
 class DeepLearningEcgClassificationService
 {
+    public function __construct(private DeepLearningEcgPaths $paths) {}
+
     /**
      * @param  list<float>  $rawSignal
      * @return array{label: string, confidence: float|null, model_version: string|null, error_message: string|null, estimated_sample_rate: float|null}
@@ -31,10 +33,10 @@ class DeepLearningEcgClassificationService
             return $this->pending(null, 'Model deep learning belum diaktifkan.');
         }
 
-        $pipelineDir = $this->resolvePath((string) config('ekg.deep_learning.model_dir', ''));
-        $scriptPath = $this->resolvePath((string) config('ekg.deep_learning.predict_script', base_path('scripts/predict_dl_ecg.py')));
-        $python = (string) config('ekg.deep_learning.python_binary', 'python');
-        $weightsFile = (string) config('ekg.deep_learning.weights_file', 'best_dl_modelExp3LSTMTuned.pth');
+        $pipelineDir = $this->paths->modelDirectory();
+        $scriptPath = $this->paths->adapter();
+        $python = $this->paths->python();
+        $weightsFile = $this->paths->weights();
 
         if ($pipelineDir === '' || ! is_dir($pipelineDir)) {
             return $this->pending(null, 'Folder pipeline model deep learning belum tersedia.');
@@ -123,18 +125,5 @@ class DeepLearningEcgClassificationService
     private function normalizeLabel(string $label): string
     {
         return strtoupper(str_replace([' ', '-'], '_', trim($label)));
-    }
-
-    private function resolvePath(string $path): string
-    {
-        if ($path === '') {
-            return '';
-        }
-
-        if (preg_match('/^[A-Za-z]:[\/\\\\]/', $path) || str_starts_with($path, '/')) {
-            return $path;
-        }
-
-        return base_path($path);
     }
 }

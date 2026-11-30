@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\DeepLearningEcgClassificationService;
+use App\Services\DeepLearningEcgPaths;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Process;
 use Throwable;
@@ -13,12 +14,12 @@ class CheckDeepLearningModelCommand extends Command
 
     protected $description = 'Memeriksa konfigurasi, dependency Python, dan pipeline model deep learning EKG';
 
-    public function handle(DeepLearningEcgClassificationService $classifier): int
+    public function handle(DeepLearningEcgClassificationService $classifier, DeepLearningEcgPaths $paths): int
     {
-        $modelDir = $this->resolvePath((string) config('ekg.deep_learning.model_dir', ''));
-        $script = $this->resolvePath((string) config('ekg.deep_learning.predict_script', ''));
-        $python = (string) config('ekg.deep_learning.python_binary', 'python');
-        $weights = (string) config('ekg.deep_learning.weights_file', 'best_dl_modelExp3LSTMTuned.pth');
+        $modelDir = $paths->modelDirectory();
+        $script = $paths->adapter();
+        $python = $paths->python();
+        $weights = $paths->weights();
 
         $checks = [
             ['Model aktif', (bool) config('ekg.deep_learning.enabled', true), 'DL_MODEL_ENABLED'],
@@ -32,6 +33,7 @@ class CheckDeepLearningModelCommand extends Command
             $this->line(sprintf('%s %-18s %s', $passed ? '<info>OK</info>' : '<error>GAGAL</error>', $name, $detail));
             $failed = $failed || ! $passed;
         }
+        $this->line('   Interpreter Python  '.$python);
 
         try {
             $dependencyCheck = Process::timeout(max((int) config('ekg.deep_learning.timeout', 180), 30))->run([
@@ -80,18 +82,5 @@ class CheckDeepLearningModelCommand extends Command
         }
 
         return self::SUCCESS;
-    }
-
-    private function resolvePath(string $path): string
-    {
-        if ($path === '') {
-            return '';
-        }
-
-        if (preg_match('/^[A-Za-z]:[\/\\\\]/', $path) || str_starts_with($path, '/')) {
-            return $path;
-        }
-
-        return base_path($path);
     }
 }

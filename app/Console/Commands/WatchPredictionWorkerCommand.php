@@ -46,7 +46,11 @@ class WatchPredictionWorkerCommand extends Command
                 $worker = new Process($arguments, base_path(), env: $this->modelEnvironmentOverrides(), timeout: null);
                 $worker->disableOutput();
                 try {
-                    $exitCode = $worker->run();
+                    $worker->start();
+                    while ($worker->isRunning()) {
+                        usleep(250_000);
+                    }
+                    $exitCode = $worker->getExitCode();
                     if ($exitCode !== 0) {
                         logger()->warning('Worker prediksi lokal berhenti dan akan dimulai ulang.', ['exit_code' => $exitCode]);
                     }
@@ -68,6 +72,7 @@ class WatchPredictionWorkerCommand extends Command
     {
         return array_fill_keys([
             'DL_MODEL_DIR',
+            'DL_USE_CUSTOM_PATHS',
             'DL_MODEL_WEIGHTS',
             'DL_MODEL_ENABLED',
             'DL_PREDICT_SCRIPT',

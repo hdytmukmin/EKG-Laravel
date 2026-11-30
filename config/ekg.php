@@ -7,10 +7,11 @@ return [
 
     'deep_learning' => [
         'enabled' => (bool) env('DL_MODEL_ENABLED', true),
-        'model_dir' => env('DL_MODEL_DIR', base_path('models/DeployFixAllDataEks3')),
-        'predict_script' => env('DL_PREDICT_SCRIPT', base_path('scripts/predict_dl_ecg.py')),
-        'python_binary' => env('PYTHON_BINARY', env('EKG_PYTHON_BIN', 'python')),
+        'use_custom_paths' => (bool) env('DL_USE_CUSTOM_PATHS', false),
+        'model_dir' => env('DL_MODEL_DIR'),
+        'predict_script' => env('DL_PREDICT_SCRIPT'),
+        'python_binary' => env('PYTHON_BINARY', env('EKG_PYTHON_BIN', 'auto')),
         'timeout' => (int) env('DL_PREDICTION_TIMEOUT', env('EKG_PREDICTION_TIMEOUT', 180)),
-        'weights_file' => env('DL_MODEL_WEIGHTS', 'best_dl_modelExp3LSTMTuned.pth'),
+        'weights_file' => env('DL_MODEL_WEIGHTS'),
     ],
 ];

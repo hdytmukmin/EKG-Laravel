@@ -52,6 +52,7 @@ class RecordingPredictionTest extends TestCase
         Queue::fake();
 
         config([
+            'ekg.deep_learning.use_custom_paths' => true,
             'ekg.minimum_samples' => 1000,
             'ekg.deep_learning.model_dir' => Storage::path('model'),
             'ekg.deep_learning.weights_file' => 'test.pth',

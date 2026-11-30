@@ -322,11 +322,9 @@ Jika firmware lama belum mengirim identifier, isi `MQTT_DEVICE_UID` dan salah sa
 Konfigurasi model berada di `.env`:
 
 ```env
-EKG_PYTHON_BIN=python
+EKG_PYTHON_BIN=auto
 DL_MODEL_ENABLED=true
-DL_MODEL_DIR=models/DeployFixAllDataEks3
-DL_PREDICT_SCRIPT=scripts/predict_dl_ecg.py
-DL_MODEL_WEIGHTS=best_dl_modelExp3LSTMTuned.pth
+DL_USE_CUSTOM_PATHS=false
 DL_PREDICTION_TIMEOUT=180
 EKG_SAMPLE_RATE=250
 EKG_MINIMUM_SAMPLES=1000
@@ -344,8 +342,9 @@ Rekomendasi environment model:
 
 - Python 3.10, 3.11, atau 3.12.
 - Gunakan dependensi dari `requirements.txt` paket model (`torch`, `numpy`, `pandas`, `scipy`, dan `neurokit2`) di interpreter yang sama dengan `EKG_PYTHON_BIN`.
-- Pipeline, arsitektur, dan bobot model berada di `models/DeployFixAllDataEks3`, di luar direktori web publik `public`. Path relatif dihitung dari root proyek Laravel. Jika `.env` lama masih menunjuk ke folder eksternal, set `DL_MODEL_DIR=models/DeployFixAllDataEks3` lalu muat ulang worker. Untuk worker otomatis `artisan serve`, atur model di `.env`, bukan sebagai variabel sementara terminal.
-- Di komputer baru, sesuaikan `EKG_PYTHON_BIN` dengan interpreter Python yang sudah dipasangi dependensi. Interpreter dan virtual environment tidak disimpan di repo.
+- Pipeline, arsitektur, dan bobot dibaca langsung dari `models/DeployFixAllDataEks3`, relatif terhadap root Laravel. Path model lama dalam `.env` tidak dipakai, kecuali Anda mengaktifkan `DL_USE_CUSTOM_PATHS=true` untuk memakai `DL_MODEL_DIR`, `DL_PREDICT_SCRIPT`, atau `DL_MODEL_WEIGHTS` khusus.
+- Jika tidak ada interpreter eksplisit yang valid, Laravel mencari Python di `.venv`, lalu di `PATH`. Di komputer baru, buat environment dari root proyek dengan `py -3.12 -m venv .venv` (Windows) atau `python3 -m venv .venv` (Linux). Instal dependensi memakai interpreter itu: `& .\.venv\Scripts\python.exe -m pip install -r models/DeployFixAllDataEks3/requirements.txt` di PowerShell, atau `.venv/bin/python -m pip install -r models/DeployFixAllDataEks3/requirements.txt` di Linux. Interpreter dan dependensinya tidak disimpan di repo.
+- Untuk worker otomatis `artisan serve`, atur override di `.env`, bukan sebagai variabel sementara terminal. Setelah pull atau mengubah konfigurasi, jalankan `php artisan config:clear` dan mulai ulang server beserta worker.
 - Untuk CSV dengan laju sampling terkalibrasi, isi nilai Hz pada formulir. Jika kosong, worker menyimpan laju hasil estimasi pipeline untuk grafik EKG, BPM, dan RR. Untuk membangun grafik rekaman lama tanpa mengubah label prediksinya, jalankan `php artisan ekg:rebuild-estimated-charts <id-sesi>`. Untuk MQTT, nilai eksplisit berasal dari `EKG_SAMPLE_RATE`; sesuaikan dengan alat.
 - Untuk CSV multikolom, gunakan satu header sinyal yang jelas seperti `ECG` atau `Voltage`, atau isi **Nomor Kolom EKG** (mulai dari 1). Baris yang memiliki nilai sinyal kosong atau tidak valid ditolak agar posisi sampel tidak bergeser.
 
