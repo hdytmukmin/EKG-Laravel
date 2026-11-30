@@ -10,15 +10,15 @@ class DeepLearningSignalThresholdTest extends TestCase
 {
     public function test_prediction_is_pending_when_signal_has_fewer_than_minimum_samples(): void
     {
-        config(['ekg.minimum_samples' => 5000]);
+        config(['ekg.minimum_samples' => 1000]);
 
         $result = app(DeepLearningEcgClassificationService::class)
-            ->classify(array_fill(0, 4999, 0.1), 250);
+            ->classify(array_fill(0, 999, 0.1), 200);
 
         $this->assertSame('PENDING_MODEL', $result['label']);
         $this->assertNull($result['confidence']);
-        $this->assertStringContainsString('4.999', $result['error_message']);
-        $this->assertStringContainsString('5.000', $result['error_message']);
+        $this->assertStringContainsString('999', $result['error_message']);
+        $this->assertStringContainsString('1.000', $result['error_message']);
     }
 
     public function test_model_configuration_is_read_from_laravel_config(): void

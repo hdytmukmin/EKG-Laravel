@@ -40,7 +40,7 @@ class UploadController extends Controller
         }
 
         $sampleCount = count($rawValues);
-        $minimum = max((int) config('ekg.minimum_samples', 5000), 2);
+        $minimum = max((int) config('ekg.minimum_samples'), 2);
         $processable = $sampleCount >= $minimum;
         $message = $processable ? Prediction::PROCESSING_MESSAGE : "Sinyal belum mencukupi: {$sampleCount} dari minimal {$minimum} sampel.";
 

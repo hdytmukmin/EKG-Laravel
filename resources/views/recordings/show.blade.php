@@ -13,7 +13,7 @@
     @php($rPeaks = $recording->rawSignal?->r_peak_indices ?? [])
     @php($sampleRate = $recording->rawSignal?->chartSampleRate())
     @php($totalSamples = $recording->rawSignal?->total_samples ?: count($rawSignal))
-    @php($minimumSamples = max((int) config('ekg.minimum_samples', 5000), 2))
+    @php($minimumSamples = max((int) config('ekg.minimum_samples'), 2))
     @php($signalInsufficient = $totalSamples < $minimumSamples)
     @php($showCharts = ! $signalInsufficient && $sampleRate > 0)
     @php($duration = count($rawSignal) / max($sampleRate, 1))

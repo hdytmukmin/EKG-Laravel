@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'minimum_samples' => (int) env('EKG_MINIMUM_SAMPLES', 5000),
+    'minimum_samples' => (int) env('EKG_MINIMUM_SAMPLES', 1000),
     'sample_rate' => (int) env('EKG_SAMPLE_RATE', 250),
     'prediction_queue' => env('EKG_PREDICTION_QUEUE', 'ekg-predictions'),
 

@@ -18,7 +18,7 @@ class RetryPendingPredictionsCommand extends Command
 
     public function handle(DeepLearningEcgClassificationService $classifier, EstimatedEcgChartService $charts): int
     {
-        $minimumSamples = max((int) config('ekg.minimum_samples', 5000), 2);
+        $minimumSamples = max((int) config('ekg.minimum_samples'), 2);
         $limit = max((int) $this->option('limit'), 0);
 
         $query = Prediction::query()

@@ -165,7 +165,7 @@
                         <i class="bi bi-exclamation-triangle-fill mt-1"></i>
                         <div>
                             <strong>Sinyal EKG belum mencukupi.</strong>
-                            Tersedia <span id="monitoringSignalSamples">0</span> dari minimal <span id="monitoringMinimumSamples">5.000</span> sampel. Data tetap disimpan, tetapi tidak divisualisasikan dan belum digunakan untuk prediksi AF/Non-AF.
+                            Tersedia <span id="monitoringSignalSamples">0</span> dari minimal <span id="monitoringMinimumSamples">{{ number_format(max((int) config('ekg.minimum_samples'), 2), 0, ',', '.') }}</span> sampel. Data tetap disimpan, tetapi tidak divisualisasikan dan belum digunakan untuk prediksi AF/Non-AF.
                         </div>
                     </div>
                     <div id="monitoringChartsContent" class="d-none">
@@ -348,7 +348,7 @@
         }
 
         const totalSamples = Number(data.total_samples || 0);
-        const minimumSamples = Number(data.minimum_samples || 5000);
+        const minimumSamples = Number(data.minimum_samples ?? @json(max((int) config('ekg.minimum_samples'), 2)));
         const insufficient = totalSamples < minimumSamples;
         alert.classList.toggle('d-none', !insufficient);
         alert.classList.toggle('d-flex', insufficient);

@@ -36,7 +36,7 @@ class Patient extends Model
 
     public function scopeWithLatestEcgClassification(Builder $query, array $labels): Builder
     {
-        $minimumSamples = max((int) config('ekg.minimum_samples', 5000), 2);
+        $minimumSamples = max((int) config('ekg.minimum_samples'), 2);
 
         return $query->whereHas('latestRecordingSession', fn (Builder $session) => $session
             ->whereHas('rawSignal', fn (Builder $raw) => $raw->where('total_samples', '>=', $minimumSamples))

@@ -113,7 +113,7 @@ class RecordingController extends Controller
         $rPeaks = $recording->rawSignal?->r_peak_indices ?? [];
         $sampleRate = $recording->rawSignal?->chartSampleRate();
         $totalSamples = $recording->rawSignal?->total_samples ?: count($raw);
-        $minimumSamples = max((int) config('ekg.minimum_samples', 5000), 2);
+        $minimumSamples = max((int) config('ekg.minimum_samples'), 2);
 
         if ($totalSamples < $minimumSamples || ! $sampleRate) {
             return response()->json([

@@ -61,8 +61,8 @@ class CheckDeepLearningModelCommand extends Command
         }
 
         if ($this->option('run')) {
-            $sampleRate = max((int) config('ekg.sample_rate', 250), 1);
-            $sampleCount = max((int) config('ekg.minimum_samples', 5000), 2);
+            $sampleRate = 200;
+            $sampleCount = max((int) config('ekg.minimum_samples'), 5 * $sampleRate);
             $signal = [];
             for ($index = 0; $index < $sampleCount; $index++) {
                 $time = $index / $sampleRate;

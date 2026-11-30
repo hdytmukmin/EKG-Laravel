@@ -6,7 +6,7 @@
 
 @section('content')
     @php
-        $minimumSamples = max((int) config('ekg.minimum_samples', 5000), 2);
+        $minimumSamples = max((int) config('ekg.minimum_samples'), 2);
         $allSessionChartData = $sessions->map(function ($session) {
             $raw = $session->rawSignal?->voltage_values ?? [];
 

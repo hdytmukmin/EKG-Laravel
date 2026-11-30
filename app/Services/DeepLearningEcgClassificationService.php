@@ -15,7 +15,7 @@ class DeepLearningEcgClassificationService
      */
     public function classify(array $rawSignal, ?int $sampleRate): array
     {
-        $minimumSamples = max((int) config('ekg.minimum_samples', 5000), 2);
+        $minimumSamples = max((int) config('ekg.minimum_samples'), 2);
         if (count($rawSignal) < $minimumSamples) {
             return $this->pending(
                 null,

@@ -246,7 +246,7 @@ class MqttListenCommand extends Command
                 return [$session, $patient];
             });
 
-            $minimumSamples = max((int) config('ekg.minimum_samples', 5000), 2);
+            $minimumSamples = max((int) config('ekg.minimum_samples'), 2);
             if (count($payload['raw_signal']) < $minimumSamples) {
                 $this->warn(sprintf(
                     'Sinyal sesi #%d belum mencukupi: %d dari minimal %d sampel. Data tetap disimpan.',

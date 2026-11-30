@@ -134,7 +134,7 @@ class PatientController extends Controller
             ->with(['recordingSessions.feature', 'recordingSessions.rawSignal:id,recording_session_id,total_samples'])
             ->findOrFail($patient);
 
-        $minimumSamples = max((int) config('ekg.minimum_samples', 5000), 2);
+        $minimumSamples = max((int) config('ekg.minimum_samples'), 2);
         $validSessions = $patient->recordingSessions
             ->filter(fn (RecordingSession $session) => ($session->rawSignal?->total_samples ?? 0) >= $minimumSamples)
             ->sortBy('recorded_at');

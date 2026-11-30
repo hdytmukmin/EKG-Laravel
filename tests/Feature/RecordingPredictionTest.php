@@ -39,8 +39,8 @@ class RecordingPredictionTest extends TestCase
     {
         return [
             'automatic sampling' => [null, 'PAROXYSMAL_AF', 'Paroxysmal AF'],
-            'explicit sampling' => [360, 'PERSISTENT_AF', 'Persistent AF'],
-            'non AF' => [250, 'NON_AF', 'Non-AF'],
+            'explicit sampling' => [200, 'PERSISTENT_AF', 'Persistent AF'],
+            'non AF' => [200, 'NON_AF', 'Non-AF'],
         ];
     }
 
@@ -52,6 +52,7 @@ class RecordingPredictionTest extends TestCase
         Queue::fake();
 
         config([
+            'ekg.minimum_samples' => 1000,
             'ekg.deep_learning.model_dir' => Storage::path('model'),
             'ekg.deep_learning.weights_file' => 'test.pth',
         ]);
@@ -59,7 +60,7 @@ class RecordingPredictionTest extends TestCase
         Process::fake(function ($process) use ($sampleRate, $label) {
             $input = json_decode(file_get_contents($process->command[array_search('--input-json', $process->command, true) + 1]), true, flags: JSON_THROW_ON_ERROR);
             $this->assertSame($sampleRate, $input['sample_rate']);
-            $this->assertCount(5000, $input['raw_signal']);
+            $this->assertCount(1000, $input['raw_signal']);
 
             return Process::result(json_encode([
                 'label' => $label,
@@ -73,7 +74,7 @@ class RecordingPredictionTest extends TestCase
         $user = User::factory()->create(['role' => 'super_admin']);
 
         $this->actingAs($user)->post(route('patients.upload', $patient), [
-            'file' => UploadedFile::fake()->createWithContent('ekg.csv', str_repeat("0.125\n", 5000)),
+            'file' => UploadedFile::fake()->createWithContent('ekg.csv', str_repeat("0.125\n", 1000)),
             'sample_rate' => $sampleRate,
         ])->assertRedirect();
 

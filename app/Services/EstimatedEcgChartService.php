@@ -16,7 +16,7 @@ class EstimatedEcgChartService
         }
 
         $values = $signal->voltage_values ?? [];
-        if (count($values) < max((int) config('ekg.minimum_samples', 5000), 2)) {
+        if (count($values) < max((int) config('ekg.minimum_samples'), 2)) {
             return false;
         }
 

@@ -329,7 +329,7 @@ DL_PREDICT_SCRIPT=scripts/predict_dl_ecg.py
 DL_MODEL_WEIGHTS=best_dl_modelExp3LSTMTuned.pth
 DL_PREDICTION_TIMEOUT=180
 EKG_SAMPLE_RATE=250
-EKG_MINIMUM_SAMPLES=5000
+EKG_MINIMUM_SAMPLES=1000
 ```
 
 Model menggunakan sinyal mentah EKG dan menyimpan hasil `NON_AF`, `PERSISTENT_AF`, atau `PAROXYSMAL_AF`. Kedua subtipe masuk kategori AF di ringkasan, bersama hasil lama `AF` yang tetap dipertahankan. Versi prediksi baru mencatat nama folder model dan 12 karakter awal SHA-256 bobot, karena nama file bobot lama dan baru sama.
@@ -361,14 +361,14 @@ php artisan config:cache
 php artisan ekg:model-check --run
 ```
 
-Setelah environment model sehat, proses ulang data pending yang sudah memiliki minimal 5.000 sampel tanpa upload ulang:
+Setelah environment model sehat, proses ulang data pending yang sudah memiliki minimal 1.000 sampel tanpa upload ulang:
 
 ```bash
 php artisan ekg:retry-pending --dry-run
 php artisan ekg:retry-pending --limit=100
 ```
 
-Rekaman di bawah 5.000 sampel tetap disimpan, tetapi sengaja tidak diprediksi dan tidak diproses oleh command retry. Pipeline juga memerlukan minimal satu segmen 5 detik setelah resampling. Restart worker dan listener MQTT setelah mengganti konfigurasi model.
+Rekaman di bawah 1.000 sampel tetap disimpan, tetapi tidak divisualisasikan, diprediksi, atau diproses oleh command retry. Model juga memerlukan minimal satu segmen 1.000 sampel setelah resampling ke 200 Hz (5 detik). Contohnya, pada laju input 360 Hz, 5 detik setara dengan 1.800 sampel mentah. Perbarui `EKG_MINIMUM_SAMPLES` jika masih disetel ke nilai lama, lalu restart worker dan listener MQTT.
 
 Upload dari website mengirim prediksi ke queue terpisah agar proses PyTorch tidak dijalankan di dalam request web. Untuk pengembangan lokal, cukup jalankan `php artisan serve` setelah database dimigrasi dan model Python dikonfigurasi. Jika ingin mengelola worker secara manual, jalankan server dengan `php artisan serve --no-prediction-worker` dan jalankan worker berikut di terminal terpisah:
 
