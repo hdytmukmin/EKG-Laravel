@@ -42,9 +42,7 @@ class RecordingController extends Controller
                 ->when($request->filled('prediction'), function ($query) use ($request) {
                     $predictionLabel = $request->query('prediction');
 
-                    $query->whereHas('prediction', fn ($prediction) => $predictionLabel === 'AF'
-                        ? $prediction->whereIn('label', Prediction::AF_LABELS)
-                        : $prediction->where('label', $predictionLabel));
+                    $query->whereHas('prediction', fn ($prediction) => $prediction->where('label', $predictionLabel));
                 })
                 ->latest('recorded_at');
 
@@ -55,7 +53,8 @@ class RecordingController extends Controller
             $base = (clone $query)->reorder();
             $summary = [
                 'total_sessions' => (clone $base)->count(),
-                'total_af' => (clone $base)->whereHas('prediction', fn ($prediction) => $prediction->whereIn('label', Prediction::AF_LABELS))->count(),
+                'total_persistent_af' => (clone $base)->whereHas('prediction', fn ($prediction) => $prediction->where('label', 'PERSISTENT_AF'))->count(),
+                'total_paroxysmal_af' => (clone $base)->whereHas('prediction', fn ($prediction) => $prediction->where('label', 'PAROXYSMAL_AF'))->count(),
                 'total_non_af' => (clone $base)->whereHas('prediction', fn ($prediction) => $prediction->where('label', 'NON_AF'))->count(),
             ];
 
@@ -80,7 +79,7 @@ class RecordingController extends Controller
             $dbError = null;
         } catch (QueryException $exception) {
             $sessions = collect();
-            $summary = ['total_sessions' => 0, 'total_af' => 0, 'total_non_af' => 0];
+            $summary = ['total_sessions' => 0, 'total_persistent_af' => 0, 'total_paroxysmal_af' => 0, 'total_non_af' => 0];
             $puskesmasOptions = collect();
             $deviceOptions = collect();
             $patientOptions = collect();

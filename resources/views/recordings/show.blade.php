@@ -56,7 +56,7 @@
             <i class="bi bi-exclamation-triangle-fill mt-1"></i>
             <div>
                 <strong>Sinyal EKG belum mencukupi.</strong>
-                Tersedia {{ number_format($totalSamples, 0, ',', '.') }} dari minimal {{ number_format($minimumSamples, 0, ',', '.') }} sampel. Data tetap disimpan, tetapi tidak divisualisasikan dan belum digunakan untuk prediksi AF/Non-AF.
+                Tersedia {{ number_format($totalSamples, 0, ',', '.') }} dari minimal {{ number_format($minimumSamples, 0, ',', '.') }} sampel. Data tetap disimpan tanpa grafik atau hasil klasifikasi.
             </div>
         </div>
     @elseif (! $showCharts)
@@ -367,7 +367,7 @@
                     return;
                 }
                 predictionLabel.textContent = data.display_label;
-                statusText.textContent = data.error_message || 'Prediksi AF/Non-AF sedang diproses.';
+                statusText.textContent = data.error_message || 'Prediksi sedang diproses.';
                 statusIcon.classList.toggle('bi-hourglass-split', data.processing);
                 statusIcon.classList.toggle('bi-exclamation-triangle', !data.processing);
                 statusMessage.classList.toggle('d-none', !data.processing && !data.error_message);

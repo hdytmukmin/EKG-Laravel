@@ -19,13 +19,18 @@
         <tbody>
             @forelse ($sessions as $session)
                 @php($predictionLabel = $session->prediction?->label)
-                @php($isAf = in_array($predictionLabel, \App\Models\Prediction::AF_LABELS, true))
+                @php($predictionBadge = match ($predictionLabel) {
+                    'PERSISTENT_AF' => 'danger',
+                    'PAROXYSMAL_AF' => 'warning',
+                    'NON_AF' => 'success',
+                    default => 'secondary',
+                })
                 @php($predictionText = $session->prediction?->displayLabel() ?? 'Belum tersedia')
                 <tr>
                     <td>#{{ $session->id }}</td>
                     <td>
                         <div class="entity-cell">
-                            <div class="entity-avatar {{ $isAf ? 'danger' : ($predictionLabel === 'NON_AF' ? 'success' : '') }}">
+                            <div class="entity-avatar {{ in_array($predictionBadge, ['danger', 'success'], true) ? $predictionBadge : '' }}">
                                 <i class="bi bi-heart-pulse"></i>
                             </div>
                             <div>
@@ -37,7 +42,7 @@
                     <td>{{ $session->puskesmas?->name ?? '-' }}</td>
                     <td class="fw-bold">{{ $session->feature?->bpm ?? '-' }}</td>
                     <td>{{ $session->feature?->rr ?? '-' }}</td>
-                    <td><span class="badge {{ $isAf ? 'text-bg-danger' : ($predictionLabel === 'NON_AF' ? 'text-bg-success' : 'text-bg-secondary') }}">{{ $predictionText }}</span></td>
+                    <td><span class="badge text-bg-{{ $predictionBadge }}">{{ $predictionText }}</span></td>
                     <td>{{ $session->recorded_at?->format('Y-m-d H:i') ?? '-' }}</td>
                     @if ($showActions)
                         <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ route('recordings.show', $session) }}"><i class="bi bi-eye"></i></a></td>

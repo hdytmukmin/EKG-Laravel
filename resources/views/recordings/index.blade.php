@@ -16,7 +16,7 @@
     </section>
 
     <div class="row g-3 mb-4">
-        <div class="col-12 col-md-4">
+        <div class="col-12 col-sm-6 col-lg-3">
             <div class="stat-card">
                 <div>
                     <div class="stat-label">Total Sesi</div>
@@ -25,19 +25,28 @@
                 <div class="stat-icon"><i class="bi bi-activity fs-4"></i></div>
             </div>
         </div>
-        <div class="col-12 col-md-4">
+        <div class="col-12 col-sm-6 col-lg-3">
             <div class="stat-card stat-danger">
                 <div>
-                    <div class="stat-label">Sesi AF</div>
-                    <div class="stat-value">{{ $summary['total_af'] }}</div>
+                    <div class="stat-label">Persistent AF</div>
+                    <div class="stat-value">{{ $summary['total_persistent_af'] }}</div>
                 </div>
                 <div class="stat-icon"><i class="bi bi-exclamation-diamond fs-4"></i></div>
             </div>
         </div>
-        <div class="col-12 col-md-4">
+        <div class="col-12 col-sm-6 col-lg-3">
+            <div class="stat-card stat-warning">
+                <div>
+                    <div class="stat-label">Paroxysmal AF</div>
+                    <div class="stat-value">{{ $summary['total_paroxysmal_af'] }}</div>
+                </div>
+                <div class="stat-icon"><i class="bi bi-heart-pulse fs-4"></i></div>
+            </div>
+        </div>
+        <div class="col-12 col-sm-6 col-lg-3">
             <div class="stat-card stat-success">
                 <div>
-                    <div class="stat-label">Sesi Non-AF</div>
+                    <div class="stat-label">Non-AF</div>
                     <div class="stat-value">{{ $summary['total_non_af'] }}</div>
                 </div>
                 <div class="stat-icon"><i class="bi bi-check2-circle fs-4"></i></div>
@@ -98,11 +107,10 @@
                     <label class="form-label small text-secondary">Prediksi</label>
                     <select name="prediction" class="form-select">
                         <option value="">Semua</option>
-                        <option value="AF" @selected(request('prediction') === 'AF')>Semua AF</option>
-                        <option value="PERSISTENT_AF" @selected(request('prediction') === 'PERSISTENT_AF')>Persistent AF</option>
-                        <option value="PAROXYSMAL_AF" @selected(request('prediction') === 'PAROXYSMAL_AF')>Paroxysmal AF</option>
-                        <option value="NON_AF" @selected(request('prediction') === 'NON_AF')>Non-AF</option>
-                        <option value="PENDING_MODEL" @selected(request('prediction') === 'PENDING_MODEL')>Pending</option>
+                        @foreach (\App\Models\Prediction::CLASS_NAMES as $label => $name)
+                            <option value="{{ $label }}" @selected(request('prediction') === $label)>{{ $name }}</option>
+                        @endforeach
+                        <option value="PENDING_MODEL" @selected(request('prediction') === 'PENDING_MODEL')>Belum diklasifikasi</option>
                     </select>
                 </div>
                 <div class="col-6 col-md-3 col-xl-2">

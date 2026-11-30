@@ -155,7 +155,7 @@
             </div>
             <div class="visual-copy">
                 <h1>Monitoring EKG</h1>
-                <p>Klasifikasi AF / Non-AF</p>
+                <p>Klasifikasi EKG</p>
             </div>
             <div class="signal-card">
                 <div class="d-flex align-items-center justify-content-between mb-3">

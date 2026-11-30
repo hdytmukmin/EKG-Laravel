@@ -330,7 +330,7 @@ EKG_SAMPLE_RATE=250
 EKG_MINIMUM_SAMPLES=1000
 ```
 
-Model menggunakan sinyal mentah EKG dan menyimpan hasil `NON_AF`, `PERSISTENT_AF`, atau `PAROXYSMAL_AF`. Kedua subtipe masuk kategori AF di ringkasan, bersama hasil lama `AF` yang tetap dipertahankan. Versi prediksi baru mencatat nama folder model dan 12 karakter awal SHA-256 bobot, karena nama file bobot lama dan baru sama.
+Model menggunakan sinyal mentah EKG dan menyimpan hasil `NON_AF`, `PERSISTENT_AF`, atau `PAROXYSMAL_AF`. Ketiga kelas ditampilkan terpisah. Hasil lama `AF` tetap disimpan dan ditampilkan sebagai **AF historis**. Versi prediksi baru mencatat nama folder model dan 12 karakter awal SHA-256 bobot, karena nama file bobot lama dan baru sama.
 
 Dependency Python:
 

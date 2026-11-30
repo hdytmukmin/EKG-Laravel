@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Device;
-use App\Models\Prediction;
 use App\Models\Puskesmas;
 use App\Models\RecordingSession;
 use App\Support\AccessScope;
@@ -55,8 +54,10 @@ class DashboardController extends Controller
             ->withCount([
                 'patients',
                 'recordingSessions',
-                'patients as af_patients' => fn ($query) => $query->withLatestEcgClassification(Prediction::AF_LABELS),
+                'patients as persistent_af_patients' => fn ($query) => $query->withLatestEcgClassification(['PERSISTENT_AF']),
+                'patients as paroxysmal_af_patients' => fn ($query) => $query->withLatestEcgClassification(['PAROXYSMAL_AF']),
                 'patients as non_af_patients' => fn ($query) => $query->withLatestEcgClassification(['NON_AF']),
+                'patients as legacy_af_patients' => fn ($query) => $query->withLatestEcgClassification(['AF']),
             ])
             ->withMax('recordingSessions as latest_recorded_at', 'recorded_at')
             ->withCasts(['latest_recorded_at' => 'datetime'])

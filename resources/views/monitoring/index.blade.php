@@ -5,15 +5,25 @@
 @section('page_subtitle', 'Status sistem')
 
 @section('content')
-    @php($onlineDevices = $devices->filter(fn ($device) => $device->effectiveStatus() === 'online')->count())
-    @php($offlineDevices = $devices->filter(fn ($device) => $device->effectiveStatus() === 'offline')->count())
-    @php($initialChartData = [
-        'heart_rate' => $latest?->feature?->heart_rate ?? [],
-        'raw_signal' => [],
-        'filtered_signal' => [],
-        'r_peaks' => [],
-        'sample_rate' => 360,
-    ])
+    @php
+        $onlineDevices = $devices->filter(fn ($device) => $device->effectiveStatus() === 'online')->count();
+        $offlineDevices = $devices->filter(fn ($device) => $device->effectiveStatus() === 'offline')->count();
+        $classNames = \App\Models\Prediction::CLASS_NAMES;
+        $classificationSeries = [
+            'persistent_af' => ['label' => $classNames['PERSISTENT_AF'], 'badge' => 'danger', 'color' => '#d84c6f'],
+            'paroxysmal_af' => ['label' => $classNames['PAROXYSMAL_AF'], 'badge' => 'warning', 'color' => '#d89b28'],
+            'non_af' => ['label' => $classNames['NON_AF'], 'badge' => 'success', 'color' => '#1e9b67'],
+            'legacy_af' => ['label' => $classNames['AF'], 'badge' => 'info', 'color' => '#287c99'],
+            'unclassified' => ['label' => 'Belum diklasifikasi', 'badge' => 'secondary', 'color' => '#7b8b94'],
+        ];
+        $initialChartData = [
+            'heart_rate' => $latest?->feature?->heart_rate ?? [],
+            'raw_signal' => [],
+            'filtered_signal' => [],
+            'r_peaks' => [],
+            'sample_rate' => 360,
+        ];
+    @endphp
 
     <section class="page-hero">
         <div class="hero-kicker"><i class="bi bi-broadcast"></i> Monitoring</div>
@@ -65,18 +75,12 @@
                         </div>
                         <div class="col-12 col-md-5">
                             <div class="status-list">
-                                <div class="status-row">
-                                    <span>AF</span>
-                                    <span id="classificationAf" class="badge text-bg-danger">{{ $classification['af'] }}</span>
-                                </div>
-                                <div class="status-row">
-                                    <span>Non-AF</span>
-                                    <span id="classificationNonAf" class="badge text-bg-success">{{ $classification['non_af'] }}</span>
-                                </div>
-                                <div class="status-row">
-                                    <span>Belum diklasifikasi</span>
-                                    <span id="classificationPending" class="badge text-bg-secondary">{{ $classification['unclassified'] }}</span>
-                                </div>
+                                @foreach ($classificationSeries as $key => $series)
+                                    <div class="status-row">
+                                        <span>{{ $series['label'] }}</span>
+                                        <span id="classification-{{ $key }}" class="badge text-bg-{{ $series['badge'] }}">{{ $classification[$key] }}</span>
+                                    </div>
+                                @endforeach
                             </div>
                         </div>
                     </div>
@@ -165,7 +169,7 @@
                         <i class="bi bi-exclamation-triangle-fill mt-1"></i>
                         <div>
                             <strong>Sinyal EKG belum mencukupi.</strong>
-                            Tersedia <span id="monitoringSignalSamples">0</span> dari minimal <span id="monitoringMinimumSamples">{{ number_format(max((int) config('ekg.minimum_samples'), 2), 0, ',', '.') }}</span> sampel. Data tetap disimpan, tetapi tidak divisualisasikan dan belum digunakan untuk prediksi AF/Non-AF.
+                            Tersedia <span id="monitoringSignalSamples">0</span> dari minimal <span id="monitoringMinimumSamples">{{ number_format(max((int) config('ekg.minimum_samples'), 2), 0, ',', '.') }}</span> sampel. Data tetap disimpan tanpa grafik atau hasil klasifikasi.
                         </div>
                     </div>
                     <div id="monitoringChartsContent" class="d-none">
@@ -395,14 +399,16 @@
     }
 
     const initialClassification = @json($classification);
+    const classificationSeries = Object.entries(@json($classificationSeries));
+    const classificationCounts = summary => classificationSeries.map(([key]) => Number(summary[key] ?? 0));
     const classificationCanvas = document.getElementById('classificationChart');
     const classificationChart = classificationCanvas ? new Chart(classificationCanvas, {
         type: 'doughnut',
         data: {
-            labels: ['AF', 'Non-AF', 'Belum diklasifikasi'],
+            labels: classificationSeries.map(([, series]) => series.label),
             datasets: [{
-                data: [initialClassification.af, initialClassification.non_af, initialClassification.unclassified],
-                backgroundColor: ['#d84c6f', '#1e9b67', '#7b8b94'],
+                data: classificationCounts(initialClassification),
+                backgroundColor: classificationSeries.map(([, series]) => series.color),
                 borderColor: '#ffffff',
                 borderWidth: 3,
                 hoverOffset: 5
@@ -426,16 +432,14 @@
     function updateClassification(summary) {
         if (!summary) return;
 
-        const af = Number(summary.af || 0);
-        const nonAf = Number(summary.non_af || 0);
-        const unclassified = Number(summary.unclassified || 0);
-        document.getElementById('classificationAf').textContent = af;
-        document.getElementById('classificationNonAf').textContent = nonAf;
-        document.getElementById('classificationPending').textContent = unclassified;
+        const counts = classificationCounts(summary);
+        classificationSeries.forEach(([key], index) => {
+            document.getElementById(`classification-${key}`).textContent = counts[index];
+        });
         document.getElementById('classificationTotal').textContent = Number(summary.total || 0);
 
         if (classificationChart) {
-            classificationChart.data.datasets[0].data = [af, nonAf, unclassified];
+            classificationChart.data.datasets[0].data = counts;
             classificationChart.update('none');
         }
     }

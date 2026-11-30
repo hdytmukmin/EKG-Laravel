@@ -11,7 +11,12 @@ class Prediction extends Model
 
     public const MODEL_LABELS = ['NON_AF', 'PERSISTENT_AF', 'PAROXYSMAL_AF'];
 
-    public const AF_LABELS = ['AF', 'PERSISTENT_AF', 'PAROXYSMAL_AF'];
+    public const CLASS_NAMES = [
+        'NON_AF' => 'Non-AF',
+        'PERSISTENT_AF' => 'Persistent AF',
+        'PAROXYSMAL_AF' => 'Paroxysmal AF',
+        'AF' => 'AF historis',
+    ];
 
     public function isProcessing(): bool
     {
@@ -22,16 +27,12 @@ class Prediction extends Model
     public function displayLabel(): string
     {
         return match ($this->label) {
-            'AF' => 'AF',
-            'NON_AF' => 'Non-AF',
-            'PERSISTENT_AF' => 'Persistent AF',
-            'PAROXYSMAL_AF' => 'Paroxysmal AF',
             'PENDING_MODEL' => match (true) {
                 $this->isProcessing() => 'Sedang diproses',
                 filled($this->error_message) => 'Prediksi tidak tersedia',
                 default => 'Belum tersedia',
             },
-            default => $this->label ?? 'Belum tersedia',
+            default => self::CLASS_NAMES[$this->label] ?? $this->label ?? 'Belum tersedia',
         };
     }
 

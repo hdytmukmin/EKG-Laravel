@@ -149,25 +149,64 @@ class RecordingPredictionTest extends TestCase
     public function test_dashboard_and_monitoring_count_only_the_latest_session(): void
     {
         $patient = $this->createPatientAndSignIn();
-        foreach ([
-            [now()->subDay(), 'PERSISTENT_AF', 5000],
-            [now(), 'NON_AF', 5000],
-        ] as [$date, $label, $samples]) {
-            $session = $patient->recordingSessions()->create([
-                'puskesmas_id' => $patient->puskesmas_id,
-                'recorded_at' => $date,
-                'status' => 'completed',
-                'source' => 'test',
-            ]);
-            $session->rawSignal()->create(['voltage_values' => [], 'total_samples' => $samples]);
-            $session->prediction()->create(['label' => $label]);
+        $this->recordWithLabel($patient, 'PERSISTENT_AF', daysAgo: 1);
+        $this->recordWithLabel($patient, 'NON_AF');
+        foreach (['PERSISTENT_AF', 'PAROXYSMAL_AF', 'AF'] as $label) {
+            $otherPatient = Patient::create(['name' => 'Pasien '.$label, 'puskesmas_id' => $patient->puskesmas_id]);
+            $this->recordWithLabel($otherPatient, $label);
         }
 
-        $this->get(route('dashboard'))->assertOk()->assertViewHas('dashboard', fn (array $dashboard) => (int) $dashboard['breakdown']->first()->af_patients === 0
-            && (int) $dashboard['breakdown']->first()->non_af_patients === 1);
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee(['Persistent AF', 'Paroxysmal AF', 'Non-AF', 'AF historis'])
+            ->assertViewHas('dashboard', function (array $dashboard): bool {
+                $site = $dashboard['breakdown']->first();
+
+                return (int) $site->persistent_af_patients === 1
+                    && (int) $site->paroxysmal_af_patients === 1
+                    && (int) $site->non_af_patients === 1
+                    && (int) $site->legacy_af_patients === 1;
+            });
+        $this->get(route('monitoring.index'))
+            ->assertOk()
+            ->assertSee(['Persistent AF', 'Paroxysmal AF', 'Non-AF', 'AF historis']);
         $this->getJson(route('monitoring.latest'))->assertJsonPath('classification', [
-            'af' => 0, 'non_af' => 1, 'unclassified' => 0, 'total' => 1,
+            'af' => 3, 'persistent_af' => 1, 'paroxysmal_af' => 1, 'legacy_af' => 1,
+            'non_af' => 1, 'unclassified' => 0, 'total' => 4,
         ]);
+    }
+
+    public function test_recording_filters_do_not_mix_af_classes(): void
+    {
+        $patient = $this->createPatientAndSignIn();
+        foreach (['PERSISTENT_AF', 'PAROXYSMAL_AF', 'NON_AF', 'AF'] as $label) {
+            $this->recordWithLabel($patient, $label);
+        }
+
+        $this->get(route('recordings.index'))
+            ->assertOk()
+            ->assertViewHas('summary', [
+                'total_sessions' => 4, 'total_persistent_af' => 1, 'total_paroxysmal_af' => 1, 'total_non_af' => 1,
+            ]);
+
+        foreach (['PERSISTENT_AF', 'PAROXYSMAL_AF', 'NON_AF', 'AF'] as $label) {
+            $this->get(route('recordings.index', ['prediction' => $label]))
+                ->assertOk()
+                ->assertViewHas('sessions', fn ($sessions) => $sessions->total() === 1
+                    && $sessions->getCollection()->first()->prediction->label === $label);
+        }
+    }
+
+    private function recordWithLabel(Patient $patient, string $label, int $daysAgo = 0): void
+    {
+        $session = $patient->recordingSessions()->create([
+            'puskesmas_id' => $patient->puskesmas_id,
+            'recorded_at' => now()->subDays($daysAgo),
+            'status' => 'completed',
+            'source' => 'test',
+        ]);
+        $session->rawSignal()->create(['voltage_values' => [], 'total_samples' => max((int) config('ekg.minimum_samples'), 2)]);
+        $session->prediction()->create(['label' => $label]);
     }
 
     private function createPatientAndSignIn(): Patient

@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Device;
 use App\Models\Patient;
-use App\Models\Prediction;
 use App\Models\RecordingSession;
 use App\Models\User;
 use Illuminate\Database\QueryException;
@@ -42,7 +41,7 @@ class MonitoringController extends Controller
             $devices = collect();
             $latest = null;
             $sessions = collect();
-            $classification = ['af' => 0, 'non_af' => 0, 'unclassified' => 0, 'total' => 0];
+            $classification = ['af' => 0, 'persistent_af' => 0, 'paroxysmal_af' => 0, 'legacy_af' => 0, 'non_af' => 0, 'unclassified' => 0, 'total' => 0];
             $dbError = $exception->getMessage();
         }
 
@@ -73,6 +72,7 @@ class MonitoringController extends Controller
                     'bpm' => $latest->feature?->bpm,
                     'rr' => $latest->feature?->rr,
                     'prediction' => $latest->prediction?->label,
+                    'prediction_display' => $latest->prediction?->displayLabel(),
                 ] : null,
                 'devices' => $devices->map(fn ($device) => [
                     'id' => $device->id,
@@ -99,11 +99,17 @@ class MonitoringController extends Controller
     {
         $patients = Patient::query()->visibleTo($user);
         $total = (clone $patients)->count();
-        $af = (clone $patients)->withLatestEcgClassification(Prediction::AF_LABELS)->count();
+        $persistentAf = (clone $patients)->withLatestEcgClassification(['PERSISTENT_AF'])->count();
+        $paroxysmalAf = (clone $patients)->withLatestEcgClassification(['PAROXYSMAL_AF'])->count();
+        $legacyAf = (clone $patients)->withLatestEcgClassification(['AF'])->count();
         $nonAf = (clone $patients)->withLatestEcgClassification(['NON_AF'])->count();
+        $af = $persistentAf + $paroxysmalAf + $legacyAf;
 
         return [
             'af' => $af,
+            'persistent_af' => $persistentAf,
+            'paroxysmal_af' => $paroxysmalAf,
+            'legacy_af' => $legacyAf,
             'non_af' => $nonAf,
             'unclassified' => $total - $af - $nonAf,
             'total' => $total,

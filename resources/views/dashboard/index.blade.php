@@ -47,8 +47,10 @@
                             <tr>
                                 <th>Fasilitas Kesehatan</th>
                                 <th>Pasien</th>
-                                <th>AF</th>
+                                <th>Persistent AF</th>
+                                <th>Paroxysmal AF</th>
                                 <th>Non-AF</th>
+                                <th>AF historis</th>
                                 <th>Sesi</th>
                                 <th>Rekaman Terakhir</th>
                             </tr>
@@ -58,14 +60,16 @@
                                 <tr>
                                     <td>{{ $site->name }}</td>
                                     <td>{{ $site->patients_count }}</td>
-                                    <td><span class="badge text-bg-danger">{{ $site->af_patients }}</span></td>
+                                    <td><span class="badge text-bg-danger">{{ $site->persistent_af_patients }}</span></td>
+                                    <td><span class="badge text-bg-warning">{{ $site->paroxysmal_af_patients }}</span></td>
                                     <td><span class="badge text-bg-success">{{ $site->non_af_patients }}</span></td>
+                                    <td><span class="badge text-bg-secondary">{{ $site->legacy_af_patients }}</span></td>
                                     <td>{{ $site->recording_sessions_count }}</td>
                                     <td>{{ $site->latest_recorded_at?->format('Y-m-d H:i') ?? '-' }}</td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6"><div class="empty-state">Belum ada data fasilitas kesehatan.</div></td>
+                                    <td colspan="8"><div class="empty-state">Belum ada data fasilitas kesehatan.</div></td>
                                 </tr>
                             @endforelse
                         </tbody>
