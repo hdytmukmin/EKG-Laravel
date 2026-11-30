@@ -42,7 +42,8 @@ class WatchPredictionWorkerCommand extends Command
             }
 
             while (true) {
-                $worker = new Process($arguments, base_path(), timeout: null);
+                // The supervisor booted Laravel once. Do not pass its stale model settings to new workers.
+                $worker = new Process($arguments, base_path(), env: $this->modelEnvironmentOverrides(), timeout: null);
                 $worker->disableOutput();
                 try {
                     $exitCode = $worker->run();
@@ -60,5 +61,21 @@ class WatchPredictionWorkerCommand extends Command
         } finally {
             fclose($lock);
         }
+    }
+
+    /** @return array<string, false> */
+    private function modelEnvironmentOverrides(): array
+    {
+        return array_fill_keys([
+            'DL_MODEL_DIR',
+            'DL_MODEL_WEIGHTS',
+            'DL_MODEL_ENABLED',
+            'DL_PREDICT_SCRIPT',
+            'DL_PREDICTION_TIMEOUT',
+            'PYTHON_BINARY',
+            'EKG_PYTHON_BIN',
+            'EKG_PREDICTION_TIMEOUT',
+            'EKG_MINIMUM_SAMPLES',
+        ], false);
     }
 }

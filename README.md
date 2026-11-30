@@ -324,7 +324,7 @@ Konfigurasi model berada di `.env`:
 ```env
 EKG_PYTHON_BIN=python
 DL_MODEL_ENABLED=true
-DL_MODEL_DIR=../model/DeployFixAllDataEks3
+DL_MODEL_DIR=models/DeployFixAllDataEks3
 DL_PREDICT_SCRIPT=scripts/predict_dl_ecg.py
 DL_MODEL_WEIGHTS=best_dl_modelExp3LSTMTuned.pth
 DL_PREDICTION_TIMEOUT=180
@@ -337,14 +337,15 @@ Model menggunakan sinyal mentah EKG dan menyimpan hasil `NON_AF`, `PERSISTENT_AF
 Dependency Python:
 
 ```bash
-python -m pip install -r requirements-dl.txt
+python -m pip install -r models/DeployFixAllDataEks3/requirements.txt
 ```
 
 Rekomendasi environment model:
 
 - Python 3.10, 3.11, atau 3.12.
 - Gunakan dependensi dari `requirements.txt` paket model (`torch`, `numpy`, `pandas`, `scipy`, dan `neurokit2`) di interpreter yang sama dengan `EKG_PYTHON_BIN`.
-- `DL_MODEL_DIR` menunjuk ke folder paket eksternal `DeployFixAllDataEks3`. Untuk Windows, gunakan path absolut dengan garis miring biasa; kutip nilainya jika ada spasi. Paket model tidak ikut tersimpan di repo Laravel.
+- Pipeline, arsitektur, dan bobot model berada di `models/DeployFixAllDataEks3`, di luar direktori web publik `public`. Path relatif dihitung dari root proyek Laravel. Jika `.env` lama masih menunjuk ke folder eksternal, set `DL_MODEL_DIR=models/DeployFixAllDataEks3` lalu muat ulang worker. Untuk worker otomatis `artisan serve`, atur model di `.env`, bukan sebagai variabel sementara terminal.
+- Di komputer baru, sesuaikan `EKG_PYTHON_BIN` dengan interpreter Python yang sudah dipasangi dependensi. Interpreter dan virtual environment tidak disimpan di repo.
 - Untuk CSV dengan laju sampling terkalibrasi, isi nilai Hz pada formulir. Jika kosong, worker menyimpan laju hasil estimasi pipeline untuk grafik EKG, BPM, dan RR. Untuk membangun grafik rekaman lama tanpa mengubah label prediksinya, jalankan `php artisan ekg:rebuild-estimated-charts <id-sesi>`. Untuk MQTT, nilai eksplisit berasal dari `EKG_SAMPLE_RATE`; sesuaikan dengan alat.
 - Untuk CSV multikolom, gunakan satu header sinyal yang jelas seperti `ECG` atau `Voltage`, atau isi **Nomor Kolom EKG** (mulai dari 1). Baris yang memiliki nilai sinyal kosong atau tidak valid ditolak agar posisi sampel tidak bergeser.
 
