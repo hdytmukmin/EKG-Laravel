@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Prediction;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
@@ -10,9 +11,9 @@ class DeepLearningEcgClassificationService
 {
     /**
      * @param  list<float>  $rawSignal
-     * @return array{label: string, confidence: float|null, model_version: string|null, error_message: string|null}
+     * @return array{label: string, confidence: float|null, model_version: string|null, error_message: string|null, estimated_sample_rate: float|null}
      */
-    public function classify(array $rawSignal, int $sampleRate): array
+    public function classify(array $rawSignal, ?int $sampleRate): array
     {
         $minimumSamples = max((int) config('ekg.minimum_samples', 5000), 2);
         if (count($rawSignal) < $minimumSamples) {
@@ -39,7 +40,8 @@ class DeepLearningEcgClassificationService
             return $this->pending(null, 'Folder pipeline model deep learning belum tersedia.');
         }
 
-        if (! is_file($pipelineDir.DIRECTORY_SEPARATOR.$weightsFile)) {
+        $weightsPath = $pipelineDir.DIRECTORY_SEPARATOR.$weightsFile;
+        if (! is_file($weightsPath)) {
             return $this->pending(basename($pipelineDir), 'File bobot model deep learning belum tersedia.');
         }
 
@@ -59,6 +61,8 @@ class DeepLearningEcgClassificationService
                 $scriptPath,
                 '--pipeline-dir',
                 $pipelineDir,
+                '--weights-file',
+                $weightsFile,
                 '--input-json',
                 Storage::path($payloadPath),
             ]);
@@ -85,16 +89,25 @@ class DeepLearningEcgClassificationService
             );
         }
 
+        $label = $this->normalizeLabel((string) ($decoded['label'] ?? ''));
+        if (! in_array($label, Prediction::MODEL_LABELS, true)) {
+            return $this->pending(basename($pipelineDir), 'Model tidak mengembalikan kelas EKG yang dikenal.');
+        }
+
+        $estimatedRate = $decoded['estimated_sample_rate'] ?? null;
+
         return [
-            'label' => $this->normalizeLabel((string) ($decoded['label'] ?? 'PENDING_MODEL')),
+            'label' => $label,
             'confidence' => isset($decoded['confidence']) ? (float) $decoded['confidence'] : null,
-            'model_version' => $weightsFile,
+            'model_version' => basename($pipelineDir).'@'.substr(hash_file('sha256', $weightsPath) ?: '', 0, 12),
             'error_message' => null,
+            'estimated_sample_rate' => $sampleRate === null && is_numeric($estimatedRate) && $estimatedRate >= 1 && $estimatedRate <= 1000000
+                ? round((float) $estimatedRate, 3) : null,
         ];
     }
 
     /**
-     * @return array{label: string, confidence: float|null, model_version: string|null, error_message: string|null}
+     * @return array{label: string, confidence: float|null, model_version: string|null, error_message: string|null, estimated_sample_rate: null}
      */
     private function pending(?string $modelVersion, string $message): array
     {
@@ -103,22 +116,13 @@ class DeepLearningEcgClassificationService
             'confidence' => null,
             'model_version' => $modelVersion,
             'error_message' => $message,
+            'estimated_sample_rate' => null,
         ];
     }
 
     private function normalizeLabel(string $label): string
     {
-        $clean = strtoupper(str_replace([' ', '-'], '_', trim($label)));
-
-        if (in_array($clean, ['NON_AF', 'NONAF', 'NORMAL'], true)) {
-            return 'NON_AF';
-        }
-
-        if ($clean === 'AF' || str_contains($clean, 'ATRIAL_FIBRILLATION') || str_ends_with($clean, '_AF')) {
-            return 'AF';
-        }
-
-        return $label;
+        return strtoupper(str_replace([' ', '-'], '_', trim($label)));
     }
 
     private function resolvePath(string $path): string

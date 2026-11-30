@@ -18,7 +18,7 @@ class EcgSignalProcessingService
      *     sns: float
      * }
      */
-    public function process(array $values, int $sampleRate): array
+    public function process(array $values, float $sampleRate): array
     {
         $sampleRate = max(1, $sampleRate);
         $filtered = $this->baselineFiltered($values, (int) round($sampleRate * 0.22), 0.42);
@@ -80,7 +80,7 @@ class EcgSignalProcessingService
      * @param  list<float>  $filtered
      * @return list<int>
      */
-    private function detectRPeaks(array $filtered, int $sampleRate): array
+    private function detectRPeaks(array $filtered, float $sampleRate): array
     {
         if (count($filtered) < 5) {
             return [];
@@ -117,7 +117,7 @@ class EcgSignalProcessingService
      * @param  list<int>  $rPeaks
      * @return list<float>
      */
-    private function rrIntervals(array $rPeaks, int $sampleRate): array
+    private function rrIntervals(array $rPeaks, float $sampleRate): array
     {
         $rr = [];
         for ($i = 1; $i < count($rPeaks); $i++) {

@@ -158,6 +158,8 @@ Perintah ini akan:
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
+Dengan `APP_ENV=local` dan `QUEUE_CONNECTION=database`, perintah ini menyalakan serta memulai ulang worker prediksi apabila worker berhenti. Jangan jalankan worker prediksi manual untuk antrean yang sama selama mode otomatis aktif. Biarkan terminal server terbuka. Jika mengubah konfigurasi model atau antrean, hentikan dan jalankan ulang server.
+
 10. Buka aplikasi:
 
 ```text
@@ -322,7 +324,7 @@ Konfigurasi model berada di `.env`:
 ```env
 EKG_PYTHON_BIN=python
 DL_MODEL_ENABLED=true
-DL_MODEL_DIR=../model/DeployModelEks3
+DL_MODEL_DIR=../model/DeployFixAllDataEks3
 DL_PREDICT_SCRIPT=scripts/predict_dl_ecg.py
 DL_MODEL_WEIGHTS=best_dl_modelExp3LSTMTuned.pth
 DL_PREDICTION_TIMEOUT=180
@@ -330,7 +332,7 @@ EKG_SAMPLE_RATE=250
 EKG_MINIMUM_SAMPLES=5000
 ```
 
-Model deep learning menggunakan raw signal EKG langsung melalui `pipeline.py`, sehingga prediksi tidak memakai fitur BPM/RR/SDNN/RMSSD sebagai input model. Fitur klinis tetap disimpan untuk grafik dan ringkasan.
+Model menggunakan sinyal mentah EKG dan menyimpan hasil `NON_AF`, `PERSISTENT_AF`, atau `PAROXYSMAL_AF`. Kedua subtipe masuk kategori AF di ringkasan, bersama hasil lama `AF` yang tetap dipertahankan. Versi prediksi baru mencatat nama folder model dan 12 karakter awal SHA-256 bobot, karena nama file bobot lama dan baru sama.
 
 Dependency Python:
 
@@ -341,8 +343,10 @@ python -m pip install -r requirements-dl.txt
 Rekomendasi environment model:
 
 - Python 3.10, 3.11, atau 3.12.
-- `torch`, `numpy`, `scipy`, dan `neurokit2` terpasang di Python yang sama dengan `EKG_PYTHON_BIN`.
-- Folder `DL_MODEL_DIR` berisi `model.py`, `pipeline.py`, dan `best_dl_modelExp3LSTMTuned.pth`.
+- Gunakan dependensi dari `requirements.txt` paket model (`torch`, `numpy`, `pandas`, `scipy`, dan `neurokit2`) di interpreter yang sama dengan `EKG_PYTHON_BIN`.
+- `DL_MODEL_DIR` menunjuk ke folder paket eksternal `DeployFixAllDataEks3`. Untuk Windows, gunakan path absolut dengan garis miring biasa; kutip nilainya jika ada spasi. Paket model tidak ikut tersimpan di repo Laravel.
+- Untuk CSV dengan laju sampling terkalibrasi, isi nilai Hz pada formulir. Jika kosong, worker menyimpan laju hasil estimasi pipeline untuk grafik EKG, BPM, dan RR. Untuk membangun grafik rekaman lama tanpa mengubah label prediksinya, jalankan `php artisan ekg:rebuild-estimated-charts <id-sesi>`. Untuk MQTT, nilai eksplisit berasal dari `EKG_SAMPLE_RATE`; sesuaikan dengan alat.
+- Untuk CSV multikolom, gunakan satu header sinyal yang jelas seperti `ECG` atau `Voltage`, atau isi **Nomor Kolom EKG** (mulai dari 1). Baris yang memiliki nilai sinyal kosong atau tidak valid ditolak agar posisi sampel tidak bergeser.
 
 Jika model atau dependency belum tersedia, aplikasi akan menampilkan prediksi sebagai:
 
@@ -364,9 +368,9 @@ php artisan ekg:retry-pending --dry-run
 php artisan ekg:retry-pending --limit=100
 ```
 
-Rekaman di bawah 5.000 sampel tetap disimpan, tetapi sengaja tidak diprediksi dan tidak diproses oleh command retry.
+Rekaman di bawah 5.000 sampel tetap disimpan, tetapi sengaja tidak diprediksi dan tidak diproses oleh command retry. Pipeline juga memerlukan minimal satu segmen 5 detik setelah resampling. Restart worker dan listener MQTT setelah mengganti konfigurasi model.
 
-Upload dari website mengirim prediksi ke queue terpisah agar proses PyTorch tidak dijalankan di dalam request web. Pastikan worker berikut selalu aktif:
+Upload dari website mengirim prediksi ke queue terpisah agar proses PyTorch tidak dijalankan di dalam request web. Untuk pengembangan lokal, cukup jalankan `php artisan serve` setelah database dimigrasi dan model Python dikonfigurasi. Jika ingin mengelola worker secara manual, jalankan server dengan `php artisan serve --no-prediction-worker` dan jalankan worker berikut di terminal terpisah:
 
 ```bash
 php artisan queue:work database --queue=ekg-predictions --sleep=1 --tries=1 --timeout=300

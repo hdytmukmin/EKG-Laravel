@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Prediction;
 use App\Services\DeepLearningEcgClassificationService;
+use App\Services\EstimatedEcgChartService;
 use Illuminate\Console\Command;
 
 class RetryPendingPredictionsCommand extends Command
@@ -15,7 +16,7 @@ class RetryPendingPredictionsCommand extends Command
 
     protected $description = 'Menjalankan ulang prediksi PENDING_MODEL dari sinyal EKG yang sudah tersimpan';
 
-    public function handle(DeepLearningEcgClassificationService $classifier): int
+    public function handle(DeepLearningEcgClassificationService $classifier, EstimatedEcgChartService $charts): int
     {
         $minimumSamples = max((int) config('ekg.minimum_samples', 5000), 2);
         $limit = max((int) $this->option('limit'), 0);
@@ -48,8 +49,10 @@ class RetryPendingPredictionsCommand extends Command
 
             $result = $classifier->classify(
                 array_map('floatval', $rawSignal->voltage_values ?? []),
-                (int) $rawSignal->sample_rate
+                $rawSignal->sample_rate === null ? null : (int) $rawSignal->sample_rate
             );
+
+            $charts->prepare($rawSignal, $result['estimated_sample_rate']);
 
             $prediction->update([
                 'label' => $result['label'],

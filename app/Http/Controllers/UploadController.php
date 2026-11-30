@@ -3,14 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Jobs\PredictRecordingSession;
-use App\Models\EkgFeature;
-use App\Models\EkgRawSignal;
 use App\Models\Patient;
 use App\Models\Prediction;
 use App\Models\RecordingSession;
+use App\Services\EcgCsvReader;
 use App\Services\EcgSignalProcessingService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use InvalidArgumentException;
 use Throwable;
 
 class UploadController extends Controller
@@ -18,112 +19,99 @@ class UploadController extends Controller
     public function store(
         Request $request,
         Patient $patient,
-        EcgSignalProcessingService $processor
+        EcgSignalProcessingService $processor,
+        EcgCsvReader $reader
     ) {
+        $patient = Patient::query()->visibleTo($request->user())->findOrFail($patient->id);
         $request->validate([
             'file' => ['required', 'file', 'mimes:csv,txt', 'max:20480'],
             'sample_rate' => ['nullable', 'integer', 'min:1', 'max:5000'],
+            'signal_column' => ['nullable', 'integer', 'min:1'],
         ]);
 
+        $file = $request->file('file');
+        $sampleRate = $request->filled('sample_rate') ? $request->integer('sample_rate') : null;
+        $column = $request->filled('signal_column') ? $request->integer('signal_column') : null;
+        $path = null;
         try {
-            $patient = Patient::query()->visibleTo($request->user())->findOrFail($patient->id);
-            $sampleRate = (int) $request->input('sample_rate', 360);
-            $path = $request->file('file')->storeAs('ekg-uploads', 'ekg-'.$patient->id.'-'.time().'.csv');
-            $rawValues = $this->readNumericCsvValues(Storage::path($path));
+            $rawValues = $reader->read($file->getPathname(), $column);
+        } catch (InvalidArgumentException $exception) {
+            return back()->withInput()->withErrors(['file' => $exception->getMessage()]);
+        }
 
-            if (count($rawValues) < 2) {
-                throw new \RuntimeException('File CSV tidak memiliki data numerik EKG yang cukup.');
+        $sampleCount = count($rawValues);
+        $minimum = max((int) config('ekg.minimum_samples', 5000), 2);
+        $processable = $sampleCount >= $minimum;
+        $message = $processable ? Prediction::PROCESSING_MESSAGE : "Sinyal belum mencukupi: {$sampleCount} dari minimal {$minimum} sampel.";
+
+        try {
+            $processed = $sampleRate === null || ! $processable ? [] : $processor->process($rawValues, $sampleRate);
+            $path = $file->store('ekg-uploads');
+            if (! $path) {
+                throw new \RuntimeException('File CSV tidak berhasil disimpan.');
             }
 
-            $processed = $processor->process($rawValues, $sampleRate);
+            $session = DB::transaction(function () use ($patient, $rawValues, $sampleCount, $sampleRate, $processed, $message) {
+                $session = RecordingSession::create([
+                    'puskesmas_id' => $patient->puskesmas_id,
+                    'patient_id' => $patient->id,
+                    'recorded_at' => now(),
+                    'status' => 'completed',
+                    'source' => 'upload',
+                    'notes' => 'Import CSV lokal',
+                ]);
 
-            $session = RecordingSession::create([
-                'puskesmas_id' => $patient->puskesmas_id,
-                'patient_id' => $patient->id,
-                'recorded_at' => now(),
-                'status' => 'completed',
-                'source' => 'upload',
-                'notes' => 'Import CSV lokal',
-            ]);
+                $session->rawSignal()->create([
+                    'voltage_values' => $rawValues,
+                    'filtered_values' => $processed['filtered_values'] ?? null,
+                    'r_peak_indices' => $processed['r_peak_indices'] ?? null,
+                    'sample_rate' => $sampleRate,
+                    'total_samples' => $sampleCount,
+                ]);
 
-            EkgRawSignal::create([
-                'recording_session_id' => $session->id,
-                'voltage_values' => $processor->roundSeries($rawValues, 6),
-                'filtered_values' => $processed['filtered_values'],
-                'r_peak_indices' => $processed['r_peak_indices'],
-                'sample_rate' => $sampleRate,
-                'total_samples' => count($rawValues),
-            ]);
+                $session->feature()->create([
+                    'subject' => $patient->name,
+                    'interval_pt' => null,
+                    'bpm' => $processed['bpm'] ?? null,
+                    'rr' => $processed['rr'] ?? null,
+                    'rr_lokal' => $processed['rr_lokal'] ?? null,
+                    'status' => 'uploaded',
+                    'sdnn' => $processed['sdnn'] ?? null,
+                    'sns' => $processed['sns'] ?? null,
+                    'heart_rate' => $processed['heart_rate'] ?? null,
+                ]);
 
-            EkgFeature::create([
-                'recording_session_id' => $session->id,
-                'subject' => $patient->name,
-                'interval_pt' => null,
-                'bpm' => $processed['bpm'],
-                'rr' => $processed['rr'],
-                'rr_lokal' => $processed['rr_lokal'],
-                'status' => 'uploaded',
-                'sdnn' => $processed['sdnn'],
-                'sns' => $processed['sns'],
-                'heart_rate' => $processed['heart_rate'],
-            ]);
+                $session->prediction()->create([
+                    'label' => 'PENDING_MODEL',
+                    'error_message' => $message,
+                ]);
 
-            $prediction = [
-                'label' => 'PENDING_MODEL',
-                'confidence' => null,
-                'model_version' => null,
-                'error_message' => 'Prediksi sedang diproses.',
-            ];
-            Prediction::create([
-                'recording_session_id' => $session->id,
-                'label' => $prediction['label'],
-                'confidence' => $prediction['confidence'],
-                'model_version' => $prediction['model_version'],
-                'error_message' => $prediction['error_message'],
-                'predicted_at' => now(),
-            ]);
-            PredictRecordingSession::dispatch($session->id)
-                ->onQueue((string) config('ekg.prediction_queue', 'ekg-predictions'));
+                return $session;
+            });
         } catch (Throwable $exception) {
-            return redirect()->back()->with('error', 'Upload CSV gagal diproses: '.$exception->getMessage());
+            if ($path) {
+                Storage::delete($path);
+            }
+            report($exception);
+
+            return back()->withInput()->with('error', 'Upload CSV gagal disimpan. Silakan coba lagi.');
         }
 
         $redirect = redirect()->route('recordings.show', $session);
-
-        if ($prediction['label'] === 'PENDING_MODEL') {
-            return $redirect->with(
-                'warning',
-                'CSV berhasil disimpan. Prediksi AF/Non-AF sedang diproses.'
-            );
+        if (! $processable) {
+            return $redirect->with('warning', 'CSV berhasil disimpan. '.$message);
         }
 
-        return $redirect->with('success', 'CSV berhasil diproses dan diprediksi sebagai sesi rekaman baru.');
-    }
+        try {
+            PredictRecordingSession::dispatch($session->id)
+                ->onQueue((string) config('ekg.prediction_queue', 'ekg-predictions'));
+        } catch (Throwable $exception) {
+            report($exception);
+            $session->prediction()->update(['error_message' => 'Prediksi tidak dapat dimasukkan ke antrean.']);
 
-    /**
-     * @return array<int, float>
-     */
-    private function readNumericCsvValues(string $path): array
-    {
-        $values = [];
-        $handle = fopen($path, 'r');
-
-        if ($handle === false) {
-            return $values;
+            return $redirect->with('warning', 'CSV berhasil disimpan, tetapi antrean prediksi tidak dapat diakses.');
         }
 
-        while (($row = fgetcsv($handle)) !== false) {
-            foreach (array_reverse($row) as $cell) {
-                $cell = trim((string) $cell);
-                if (is_numeric($cell)) {
-                    $values[] = (float) $cell;
-                    break;
-                }
-            }
-        }
-
-        fclose($handle);
-
-        return $values;
+        return $redirect->with('success', 'CSV berhasil disimpan.');
     }
 }

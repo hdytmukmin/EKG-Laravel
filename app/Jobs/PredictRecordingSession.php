@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\Prediction;
 use App\Models\RecordingSession;
 use App\Services\DeepLearningEcgClassificationService;
+use App\Services\EstimatedEcgChartService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Throwable;
@@ -19,7 +20,7 @@ class PredictRecordingSession implements ShouldQueue
 
     public function __construct(public int $recordingSessionId) {}
 
-    public function handle(DeepLearningEcgClassificationService $classifier): void
+    public function handle(DeepLearningEcgClassificationService $classifier, EstimatedEcgChartService $charts): void
     {
         $session = RecordingSession::query()
             ->with('rawSignal')
@@ -32,8 +33,10 @@ class PredictRecordingSession implements ShouldQueue
 
         $result = $classifier->classify(
             array_map('floatval', $rawSignal->voltage_values ?? []),
-            (int) $rawSignal->sample_rate
+            $rawSignal->sample_rate === null ? null : (int) $rawSignal->sample_rate
         );
+
+        $charts->prepare($rawSignal, $result['estimated_sample_rate']);
 
         Prediction::query()->updateOrCreate(
             ['recording_session_id' => $session->id],

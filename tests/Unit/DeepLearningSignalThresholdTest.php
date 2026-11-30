@@ -35,13 +35,13 @@ class DeepLearningSignalThresholdTest extends TestCase
         $this->assertSame('Model deep learning belum diaktifkan.', $result['error_message']);
     }
 
-    public function test_af_subtypes_are_normalized_to_binary_af_label(): void
+    public function test_af_subtypes_remain_distinct(): void
     {
         $service = app(DeepLearningEcgClassificationService::class);
         $normalize = new ReflectionMethod($service, 'normalizeLabel');
 
-        $this->assertSame('AF', $normalize->invoke($service, 'Persistent AF'));
-        $this->assertSame('AF', $normalize->invoke($service, 'Paroxysmal AF'));
+        $this->assertSame('PERSISTENT_AF', $normalize->invoke($service, 'Persistent AF'));
+        $this->assertSame('PAROXYSMAL_AF', $normalize->invoke($service, 'Paroxysmal AF'));
         $this->assertSame('NON_AF', $normalize->invoke($service, 'Non-AF'));
     }
 }

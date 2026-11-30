@@ -18,13 +18,9 @@
         </thead>
         <tbody>
             @forelse ($sessions as $session)
-                @php($afLabels = ['AF'])
                 @php($predictionLabel = $session->prediction?->label)
-                @php($isAf = in_array($predictionLabel, $afLabels, true))
-                @php($predictionText = match ($predictionLabel) {
-                    'NON_AF' => 'Non-AF',
-                    default => $predictionLabel ?? 'PENDING',
-                })
+                @php($isAf = in_array($predictionLabel, \App\Models\Prediction::AF_LABELS, true))
+                @php($predictionText = $session->prediction?->displayLabel() ?? 'Belum tersedia')
                 <tr>
                     <td>#{{ $session->id }}</td>
                     <td>

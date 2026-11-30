@@ -11,17 +11,18 @@
             $raw = $session->rawSignal?->voltage_values ?? [];
 
             return [
-                'label' => $session->recorded_at?->format('Y-m-d H:i') ?? '#'.$session->id,
+                'label' => ($session->recorded_at?->format('Y-m-d H:i') ?? '#'.$session->id)
+                    .($session->rawSignal?->estimated_sample_rate !== null ? ' (Hz estimasi)' : ''),
                 'bpm' => $session->feature?->bpm,
                 'raw' => $raw,
                 'filtered' => $session->rawSignal?->filtered_values ?? [],
                 'r_peaks' => $session->rawSignal?->r_peak_indices ?? [],
-                'sample_rate' => $session->rawSignal?->sample_rate ?? 360,
+                'sample_rate' => $session->rawSignal?->chartSampleRate(),
                 'total_samples' => $session->rawSignal?->total_samples ?: count($raw),
             ];
         })->values();
         $sessionChartData = $allSessionChartData
-            ->filter(fn ($session) => $session['total_samples'] >= $minimumSamples)
+            ->filter(fn ($session) => $session['total_samples'] >= $minimumSamples && $session['sample_rate'] > 0)
             ->values();
         $excludedSessions = $allSessionChartData->count() - $sessionChartData->count();
         $firstRawSession = $sessionChartData->first(fn ($session) => count($session['raw']) > 0);
@@ -34,7 +35,7 @@
             <i class="bi bi-exclamation-triangle-fill mt-1"></i>
             <div>
                 <strong>{{ $excludedSessions }} sesi tidak divisualisasikan.</strong>
-                Jumlah sinyal pada sesi tersebut kurang dari minimal {{ number_format($minimumSamples, 0, ',', '.') }} sampel. Data tetap tersimpan dan tersedia di riwayat sesi.
+                Jumlah sampel kurang dari {{ number_format($minimumSamples, 0, ',', '.') }} atau laju sampling belum diketahui.
             </div>
         </div>
     @endif
@@ -61,8 +62,16 @@
                             @enderror
                         </div>
                         <div class="mb-3">
+                            <label class="form-label fw-semibold" for="signal_column">Nomor Kolom EKG</label>
+                            <input class="form-control @error('signal_column') is-invalid @enderror" type="number" id="signal_column" name="signal_column" min="1" value="{{ old('signal_column') }}" placeholder="Otomatis">
+                            @error('signal_column')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+                        <div class="mb-3">
                             <label class="form-label fw-semibold" for="sample_rate">Sample Rate (Hz)</label>
-                            <input class="form-control @error('sample_rate') is-invalid @enderror" type="number" id="sample_rate" name="sample_rate" min="1" max="5000" value="{{ old('sample_rate', 360) }}">
+                            <input class="form-control @error('sample_rate') is-invalid @enderror" type="number" id="sample_rate" name="sample_rate" min="1" max="5000" value="{{ old('sample_rate') }}" placeholder="Otomatis jika kosong">
+                            <div class="form-text">Jika kosong, grafik menggunakan estimasi laju sampling dari model.</div>
                             @error('sample_rate')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror

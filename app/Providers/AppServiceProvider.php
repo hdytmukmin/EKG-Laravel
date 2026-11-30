@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Console\ServeWithPredictionWorker;
+use Illuminate\Foundation\Console\ServeCommand;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -11,7 +13,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->extend(ServeCommand::class, fn () => new ServeWithPredictionWorker);
     }
 
     /**

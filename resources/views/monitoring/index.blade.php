@@ -159,6 +159,8 @@
                     <span class="badge text-bg-light">Sesi #<span id="monitoringChartSession">{{ $latest?->id ?? '-' }}</span></span>
                 </div>
                 <div class="panel-body">
+                    <div id="monitoringSamplingAlert" class="alert alert-warning d-none" role="alert">Grafik tidak tersedia karena laju sampling rekaman belum diketahui.</div>
+                    <div id="monitoringEstimatedRate" class="alert alert-info d-none" role="status"></div>
                     <div id="monitoringSignalAlert" class="alert alert-warning d-none align-items-start gap-2" role="alert">
                         <i class="bi bi-exclamation-triangle-fill mt-1"></i>
                         <div>
@@ -336,9 +338,12 @@
 
     function updateMonitoringSignalAlert(data) {
         const alert = document.getElementById('monitoringSignalAlert');
+        const samplingAlert = document.getElementById('monitoringSamplingAlert');
+        const estimatedRate = document.getElementById('monitoringEstimatedRate');
         const content = document.getElementById('monitoringChartsContent');
         if (!alert || !content || data.total_samples === undefined) {
             content?.classList.add('d-none');
+            estimatedRate?.classList.add('d-none');
             return false;
         }
 
@@ -347,11 +352,20 @@
         const insufficient = totalSamples < minimumSamples;
         alert.classList.toggle('d-none', !insufficient);
         alert.classList.toggle('d-flex', insufficient);
-        content.classList.toggle('d-none', insufficient);
+        const samplingUnknown = !insufficient && data.charts_available === false;
+        samplingAlert?.classList.toggle('d-none', !samplingUnknown);
+        if (estimatedRate) {
+            const showEstimate = !insufficient && !samplingUnknown && data.sample_rate_estimated;
+            estimatedRate.classList.toggle('d-none', !showEstimate);
+            estimatedRate.textContent = showEstimate
+                ? `Laju sampling estimasi: ${Number(data.sample_rate).toLocaleString('id-ID')} Hz.`
+                : '';
+        }
+        content.classList.toggle('d-none', insufficient || samplingUnknown);
         document.getElementById('monitoringSignalSamples').textContent = totalSamples.toLocaleString('id-ID');
         document.getElementById('monitoringMinimumSamples').textContent = minimumSamples.toLocaleString('id-ID');
 
-        return !insufficient;
+        return !insufficient && !samplingUnknown;
     }
 
     async function loadMonitoringCharts(sessionId) {

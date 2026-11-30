@@ -34,6 +34,15 @@ class Patient extends Model
         return $this->hasOne(RecordingSession::class)->latestOfMany('recorded_at');
     }
 
+    public function scopeWithLatestEcgClassification(Builder $query, array $labels): Builder
+    {
+        $minimumSamples = max((int) config('ekg.minimum_samples', 5000), 2);
+
+        return $query->whereHas('latestRecordingSession', fn (Builder $session) => $session
+            ->whereHas('rawSignal', fn (Builder $raw) => $raw->where('total_samples', '>=', $minimumSamples))
+            ->whereHas('prediction', fn (Builder $prediction) => $prediction->whereIn('label', $labels)));
+    }
+
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
         if ($user->isSuperAdmin()) {

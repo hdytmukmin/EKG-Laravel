@@ -11,24 +11,22 @@
     @php($rawSignal = $recording->rawSignal?->voltage_values ?? [])
     @php($filteredSignal = $recording->rawSignal?->filtered_values ?? [])
     @php($rPeaks = $recording->rawSignal?->r_peak_indices ?? [])
-    @php($sampleRate = $recording->rawSignal?->sample_rate ?? 360)
+    @php($sampleRate = $recording->rawSignal?->chartSampleRate())
     @php($totalSamples = $recording->rawSignal?->total_samples ?: count($rawSignal))
     @php($minimumSamples = max((int) config('ekg.minimum_samples', 5000), 2))
     @php($signalInsufficient = $totalSamples < $minimumSamples)
+    @php($showCharts = ! $signalInsufficient && $sampleRate > 0)
     @php($duration = count($rawSignal) / max($sampleRate, 1))
     @php($ekgWidth = min(max((int) ceil($duration * 220), 1100), 30000))
-    @php($predictionText = $signalInsufficient ? 'Belum tersedia' : match ($prediction?->label) {
-        'NON_AF' => 'Non-AF',
-        'PENDING_MODEL' => 'Sedang diproses',
-        default => $prediction?->label ?? '-',
-    })
+    @php($predictionProcessing = $prediction?->isProcessing() ?? false)
+    @php($predictionText = $signalInsufficient ? 'Belum tersedia' : ($prediction?->displayLabel() ?? 'Belum tersedia'))
 
     <div class="row g-3 mb-4">
         <div class="col-12 col-md-4">
             <div class="stat-card">
                 <div>
                     <div class="stat-label">BPM</div>
-                    <div class="stat-value">{{ $feature?->bpm ? number_format($feature->bpm, 1) : 0 }}</div>
+                    <div class="stat-value">{{ $feature?->bpm !== null ? number_format($feature->bpm, 1) : '-' }}</div>
                 </div>
                 <div class="stat-icon"><i class="bi bi-heart-pulse fs-4"></i></div>
             </div>
@@ -37,7 +35,7 @@
             <div class="stat-card">
                 <div>
                     <div class="stat-label">RR Interval</div>
-                    <div class="stat-value">{{ $feature?->rr ? number_format($feature->rr, 2) : 0 }}</div>
+                    <div class="stat-value">{{ $feature?->rr !== null ? number_format($feature->rr, 2) : '-' }}</div>
                 </div>
                 <div class="stat-icon"><i class="bi bi-soundwave fs-4"></i></div>
             </div>
@@ -61,10 +59,14 @@
                 Tersedia {{ number_format($totalSamples, 0, ',', '.') }} dari minimal {{ number_format($minimumSamples, 0, ',', '.') }} sampel. Data tetap disimpan, tetapi tidak divisualisasikan dan belum digunakan untuk prediksi AF/Non-AF.
             </div>
         </div>
+    @elseif (! $showCharts)
+        <div class="alert alert-warning" role="alert">{{ $predictionProcessing ? 'Grafik menunggu estimasi laju sampling.' : 'Grafik tidak tersedia karena laju sampling rekaman belum diketahui.' }}</div>
+    @elseif ($recording->rawSignal->sample_rate === null)
+        <div class="alert alert-info" role="status">Laju sampling estimasi: {{ number_format($sampleRate, 1, ',', '.') }} Hz. Waktu, BPM, dan RR pada grafik merupakan perkiraan.</div>
     @endif
 
     <div class="row g-4">
-        @if (! $signalInsufficient)
+        @if ($showCharts)
         <div class="col-12 col-xl-8">
             <div class="panel mb-4">
                 <div class="panel-header">
@@ -114,7 +116,7 @@
             </div>
         </div>
         @endif
-        <div class="col-12 {{ $signalInsufficient ? '' : 'col-xl-4' }}">
+        <div class="col-12 {{ $showCharts ? 'col-xl-4' : '' }}">
             <div class="panel">
                 <div class="panel-header">
                     <h2 class="h5 fw-bold mb-0">Informasi Pasien</h2>
@@ -127,7 +129,7 @@
                         <dt class="col-5 text-secondary">Tanggal</dt><dd class="col-7">{{ $recording->recorded_at?->format('Y-m-d H:i:s') ?? '-' }}</dd>
                     </dl>
                     <div id="predictionStatusMessage" class="alert alert-warning small mt-3 mb-0 {{ $prediction?->error_message && ! $signalInsufficient ? '' : 'd-none' }}">
-                        <i class="bi bi-hourglass-split me-1"></i><span id="predictionStatusText">{{ $prediction?->error_message }}</span>
+                        <i id="predictionStatusIcon" class="bi {{ $predictionProcessing ? 'bi-hourglass-split' : 'bi-exclamation-triangle' }} me-1"></i><span id="predictionStatusText">{{ $prediction?->error_message }}</span>
                     </div>
                     <a class="btn btn-outline-primary w-100 mt-3" href="{{ route('recordings.index') }}"><i class="bi bi-arrow-left me-1"></i>Kembali</a>
                 </div>
@@ -139,6 +141,7 @@
 @if (! $signalInsufficient)
 @push('scripts')
 <script>
+    @if ($showCharts)
     const storedHeartRate = @json(array_values($heartRate));
     const rawSignal = @json(array_values($rawSignal));
     const filteredSignal = @json(array_values($filteredSignal));
@@ -146,8 +149,6 @@
     const sampleRate = @json($sampleRate);
     const featureBpm = @json($feature?->bpm);
     const featureRr = @json($feature?->rr);
-    const initialPredictionLabel = @json($prediction?->label);
-    const predictionStatusUrl = @json(route('recordings.prediction-status', $recording));
 
     function sessionZoomOptions(minRange = 0.5) {
         return {
@@ -345,10 +346,14 @@
         });
     });
 
-    if (initialPredictionLabel === 'PENDING_MODEL') {
+    @endif
+
+    if (@json($predictionProcessing)) {
+        const predictionStatusUrl = @json(route('recordings.prediction-status', $recording));
         const predictionLabel = document.getElementById('predictionLabel');
         const statusMessage = document.getElementById('predictionStatusMessage');
         const statusText = document.getElementById('predictionStatusText');
+        const statusIcon = document.getElementById('predictionStatusIcon');
         let attempts = 0;
         const timer = window.setInterval(async () => {
             attempts++;
@@ -356,10 +361,17 @@
                 const response = await fetch(predictionStatusUrl, { headers: { Accept: 'application/json' } });
                 if (!response.ok) return;
                 const data = await response.json();
+                if (data.completed && @json(!$showCharts)) {
+                    window.clearInterval(timer);
+                    window.location.reload();
+                    return;
+                }
                 predictionLabel.textContent = data.display_label;
                 statusText.textContent = data.error_message || 'Prediksi AF/Non-AF sedang diproses.';
-                statusMessage.classList.toggle('d-none', data.completed);
-                if (data.completed || attempts >= 90) window.clearInterval(timer);
+                statusIcon.classList.toggle('bi-hourglass-split', data.processing);
+                statusIcon.classList.toggle('bi-exclamation-triangle', !data.processing);
+                statusMessage.classList.toggle('d-none', !data.processing && !data.error_message);
+                if (!data.processing || attempts >= 90) window.clearInterval(timer);
             } catch (error) {
                 if (attempts >= 90) window.clearInterval(timer);
             }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Device;
 use App\Models\Patient;
+use App\Models\Prediction;
 use App\Models\RecordingSession;
 use App\Models\User;
 use Illuminate\Database\QueryException;
@@ -96,33 +97,16 @@ class MonitoringController extends Controller
 
     private function classificationSummary(User $user): array
     {
-        $labels = Patient::query()
-            ->visibleTo($user)
-            ->with([
-                'latestRecordingSession.prediction',
-                'latestRecordingSession.rawSignal:id,recording_session_id,total_samples',
-            ])
-            ->get()
-            ->map(function (Patient $patient) {
-                $session = $patient->latestRecordingSession;
-                $minimumSamples = max((int) config('ekg.minimum_samples', 5000), 2);
-
-                if (! $session?->rawSignal || $session->rawSignal->total_samples < $minimumSamples) {
-                    return null;
-                }
-
-                return $session->prediction?->label;
-            });
-
-        $afLabels = ['AF'];
-        $af = $labels->filter(fn ($label) => in_array($label, $afLabels, true))->count();
-        $nonAf = $labels->filter(fn ($label) => $label === 'NON_AF')->count();
+        $patients = Patient::query()->visibleTo($user);
+        $total = (clone $patients)->count();
+        $af = (clone $patients)->withLatestEcgClassification(Prediction::AF_LABELS)->count();
+        $nonAf = (clone $patients)->withLatestEcgClassification(['NON_AF'])->count();
 
         return [
             'af' => $af,
             'non_af' => $nonAf,
-            'unclassified' => $labels->count() - $af - $nonAf,
-            'total' => $labels->count(),
+            'unclassified' => $total - $af - $nonAf,
+            'total' => $total,
         ];
     }
 }

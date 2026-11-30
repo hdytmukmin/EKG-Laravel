@@ -1,14 +1,24 @@
 import argparse
+import inspect
 import json
+import math
 import os
 import sys
 import traceback
+
+
+LABELS = {
+    "Non-AF": "NON_AF",
+    "Persistent AF": "PERSISTENT_AF",
+    "Paroxysmal AF": "PAROXYSMAL_AF",
+}
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--pipeline-dir", required=True)
     parser.add_argument("--input-json", required=True)
+    parser.add_argument("--weights-file", default="best_dl_modelExp3LSTMTuned.pth")
     args = parser.parse_args()
 
     pipeline_dir = os.path.abspath(args.pipeline_dir)
@@ -23,33 +33,32 @@ def main():
         payload = json.load(handle)
 
     raw_signal = payload.get("raw_signal", [])
-    sample_rate = float(payload.get("sample_rate", 200))
+    sample_rate = payload.get("sample_rate")
+    weights_path = os.path.realpath(os.path.join(pipeline_dir, args.weights_file))
+    if os.path.commonpath([os.path.realpath(pipeline_dir), weights_path]) != os.path.realpath(pipeline_dir):
+        raise ValueError("File bobot harus berada di dalam folder model.")
 
-    result = predict_ecg(raw_signal, fs=sample_rate)
-    diagnosis = str(result.get("overall_diagnosis", "PENDING_MODEL"))
-    probabilities = result.get("overall_probabilities", {})
-    is_non_af = diagnosis.strip().lower().replace("_", "-") in {"non-af", "nonaf", "normal"}
-    label = "NON_AF" if is_non_af else "AF"
-    binary_probabilities = {
-        "NON_AF": float(probabilities.get("Non-AF", 0.0)),
-        "AF": float(probabilities.get("Persistent AF", 0.0))
-        + float(probabilities.get("Paroxysmal AF", 0.0)),
-    }
-    confidence = binary_probabilities.get(label)
+    parameters = inspect.signature(predict_ecg).parameters
+    options = {"fs": None if sample_rate is None else float(sample_rate)}
+    if "weights_path" in parameters:
+        options["weights_path"] = weights_path
+    else:
+        if sample_rate is None or args.weights_file != parser.get_default("weights_file"):
+            raise ValueError("Pipeline lama memerlukan laju sampling eksplisit dan file bobot bawaan.")
+    result = predict_ecg(raw_signal, **options)
+    diagnosis = result.get("overall_diagnosis")
+    if diagnosis not in LABELS:
+        raise ValueError("Pipeline tidak mengembalikan kelas EKG yang dikenal.")
 
-    segments = result.get("segments", [])
-    for segment in segments:
-        segment["predicted_class"] = (
-            "NON_AF" if str(segment.get("predicted_class", "")).strip() == "Non-AF" else "AF"
-        )
+    score = float(result["overall_probabilities"][diagnosis])
+    if not math.isfinite(score) or not 0 <= score <= 1:
+        raise ValueError("Skor kelas model tidak valid.")
 
     print(json.dumps({
-        "label": label,
-        "confidence": confidence,
-        "overall_probabilities": binary_probabilities,
-        "total_segments": result.get("total_segments"),
-        "segments": segments,
-    }))
+        "label": LABELS[diagnosis],
+        "confidence": score,
+        "estimated_sample_rate": result.get("sampling_rate_effective_hz") if sample_rate is None else None,
+    }, allow_nan=False))
 
 
 if __name__ == "__main__":

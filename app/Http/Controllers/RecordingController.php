@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Device;
 use App\Models\Patient;
+use App\Models\Prediction;
 use App\Models\Puskesmas;
 use App\Models\RecordingSession;
 use App\Support\AccessScope;
@@ -13,8 +14,6 @@ use Illuminate\Http\Request;
 
 class RecordingController extends Controller
 {
-    private const AF_LABELS = ['AF'];
-
     public function index(Request $request)
     {
         try {
@@ -44,7 +43,7 @@ class RecordingController extends Controller
                     $predictionLabel = $request->query('prediction');
 
                     $query->whereHas('prediction', fn ($prediction) => $predictionLabel === 'AF'
-                        ? $prediction->whereIn('label', self::AF_LABELS)
+                        ? $prediction->whereIn('label', Prediction::AF_LABELS)
                         : $prediction->where('label', $predictionLabel));
                 })
                 ->latest('recorded_at');
@@ -56,7 +55,7 @@ class RecordingController extends Controller
             $base = (clone $query)->reorder();
             $summary = [
                 'total_sessions' => (clone $base)->count(),
-                'total_af' => (clone $base)->whereHas('prediction', fn ($prediction) => $prediction->whereIn('label', self::AF_LABELS))->count(),
+                'total_af' => (clone $base)->whereHas('prediction', fn ($prediction) => $prediction->whereIn('label', Prediction::AF_LABELS))->count(),
                 'total_non_af' => (clone $base)->whereHas('prediction', fn ($prediction) => $prediction->where('label', 'NON_AF'))->count(),
             ];
 
@@ -112,11 +111,11 @@ class RecordingController extends Controller
         $raw = $recording->rawSignal?->voltage_values ?? [];
         $filtered = $recording->rawSignal?->filtered_values ?? [];
         $rPeaks = $recording->rawSignal?->r_peak_indices ?? [];
-        $sampleRate = $recording->rawSignal?->sample_rate ?: 360;
+        $sampleRate = $recording->rawSignal?->chartSampleRate();
         $totalSamples = $recording->rawSignal?->total_samples ?: count($raw);
         $minimumSamples = max((int) config('ekg.minimum_samples', 5000), 2);
 
-        if ($totalSamples < $minimumSamples) {
+        if ($totalSamples < $minimumSamples || ! $sampleRate) {
             return response()->json([
                 'heart_rate' => [],
                 'rr' => [],
@@ -126,7 +125,8 @@ class RecordingController extends Controller
                 'sample_rate' => $sampleRate,
                 'total_samples' => $totalSamples,
                 'minimum_samples' => $minimumSamples,
-                'signal_sufficient' => false,
+                'signal_sufficient' => $totalSamples >= $minimumSamples,
+                'charts_available' => false,
             ]);
         }
 
@@ -153,6 +153,8 @@ class RecordingController extends Controller
             'total_samples' => $totalSamples,
             'minimum_samples' => $minimumSamples,
             'signal_sufficient' => true,
+            'charts_available' => true,
+            'sample_rate_estimated' => $recording->rawSignal->sample_rate === null,
         ]);
     }
 
@@ -167,18 +169,15 @@ class RecordingController extends Controller
 
         return response()->json([
             'label' => $label,
-            'display_label' => match ($label) {
-                'AF' => 'AF',
-                'NON_AF' => 'Non-AF',
-                default => 'Sedang diproses',
-            },
-            'completed' => in_array($label, ['AF', 'NON_AF'], true),
+            'display_label' => $prediction?->displayLabel() ?? 'Belum tersedia',
+            'processing' => $prediction?->isProcessing() ?? false,
+            'completed' => $label === 'AF' || in_array($label, Prediction::MODEL_LABELS, true),
             'confidence' => $prediction?->confidence,
             'error_message' => $prediction?->error_message,
         ]);
     }
 
-    private function rrSeriesFromPeaks(array $rPeaks, int $sampleRate): array
+    private function rrSeriesFromPeaks(array $rPeaks, float $sampleRate): array
     {
         $series = [];
 

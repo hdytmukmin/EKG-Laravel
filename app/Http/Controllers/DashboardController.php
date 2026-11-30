@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Device;
-use App\Models\Patient;
+use App\Models\Prediction;
 use App\Models\Puskesmas;
 use App\Models\RecordingSession;
 use App\Support\AccessScope;
@@ -12,8 +12,6 @@ use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
-    private const AF_LABELS = ['AF'];
-
     public function index(Request $request)
     {
         try {
@@ -54,30 +52,15 @@ class DashboardController extends Controller
     private function puskesmasBreakdown($user)
     {
         return AccessScope::apply(Puskesmas::query(), $user, 'id')
-            ->withCount(['patients', 'recordingSessions'])
+            ->withCount([
+                'patients',
+                'recordingSessions',
+                'patients as af_patients' => fn ($query) => $query->withLatestEcgClassification(Prediction::AF_LABELS),
+                'patients as non_af_patients' => fn ($query) => $query->withLatestEcgClassification(['NON_AF']),
+            ])
+            ->withMax('recordingSessions as latest_recorded_at', 'recorded_at')
+            ->withCasts(['latest_recorded_at' => 'datetime'])
             ->orderBy('name')
-            ->get()
-            ->map(function (Puskesmas $puskesmas) {
-                $afPatients = Patient::query()
-                    ->where('puskesmas_id', $puskesmas->id)
-                    ->whereHas('recordingSessions.prediction', fn ($query) => $query->whereIn('label', self::AF_LABELS))
-                    ->count();
-
-                $nonAfPatients = Patient::query()
-                    ->where('puskesmas_id', $puskesmas->id)
-                    ->whereHas('recordingSessions.prediction', fn ($query) => $query->where('label', 'NON_AF'))
-                    ->count();
-
-                $latestSession = RecordingSession::query()
-                    ->where('puskesmas_id', $puskesmas->id)
-                    ->latest('recorded_at')
-                    ->first();
-
-                $puskesmas->af_patients = $afPatients;
-                $puskesmas->non_af_patients = $nonAfPatients;
-                $puskesmas->latest_recorded_at = $latestSession?->recorded_at;
-
-                return $puskesmas;
-            });
+            ->get();
     }
 }
