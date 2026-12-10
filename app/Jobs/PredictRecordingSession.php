@@ -52,6 +52,14 @@ class PredictRecordingSession implements ShouldQueue
 
     public function failed(?Throwable $exception): void
     {
+        if (! RecordingSession::query()->whereKey($this->recordingSessionId)->exists()) {
+            if ($exception !== null) {
+                report($exception);
+            }
+
+            return;
+        }
+
         Prediction::query()->updateOrCreate(
             ['recording_session_id' => $this->recordingSessionId],
             [
@@ -62,6 +70,8 @@ class PredictRecordingSession implements ShouldQueue
             ]
         );
 
-        report($exception);
+        if ($exception !== null) {
+            report($exception);
+        }
     }
 }

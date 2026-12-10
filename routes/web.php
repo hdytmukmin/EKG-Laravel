@@ -27,6 +27,8 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/rekaman', [RecordingController::class, 'index'])->name('recordings.index');
     Route::get('/rekaman/{recording}', [RecordingController::class, 'show'])->name('recordings.show');
+    Route::put('/rekaman/{recording}', [RecordingController::class, 'update'])->name('recordings.update');
+    Route::delete('/rekaman/{recording}', [RecordingController::class, 'destroy'])->name('recordings.destroy');
 
     Route::get('/monitoring', [MonitoringController::class, 'index'])->name('monitoring.index');
     Route::get('/fasilitas-kesehatan', [FacilityController::class, 'index'])->name('facilities.index');

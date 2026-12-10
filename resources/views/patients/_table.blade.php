@@ -6,7 +6,7 @@
                 <th>Pasien</th>
                 <th>Fasilitas Kesehatan</th>
                 <th>Umur</th>
-                <th>Gender</th>
+                <th>Jenis kelamin</th>
                 <th>Sesi</th>
                 <th class="text-end">Aksi</th>
             </tr>
@@ -32,7 +32,7 @@
                         <div class="btn-group">
                             <a class="btn btn-sm btn-outline-primary" href="{{ route('patients.show', $patient) }}" title="Detail pasien"><i class="bi bi-eye"></i></a>
                             <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#editPatient{{ $patient->id }}" title="Edit pasien"><i class="bi bi-pencil"></i></button>
-                            <form method="POST" action="{{ route('patients.destroy', $patient) }}" onsubmit="return confirm('Hapus pasien ini?')">
+                            <form method="POST" action="{{ route('patients.destroy', $patient) }}" onsubmit="return confirm('Hapus pasien ini{{ $patient->recording_sessions_count ? ' beserta '.$patient->recording_sessions_count.' sesi dan seluruh data terkait' : '' }}? Tindakan ini tidak dapat dibatalkan.')">
                                 @csrf
                                 @method('DELETE')
                                 <button class="btn btn-sm btn-outline-danger rounded-start-0" title="Hapus pasien"><i class="bi bi-trash"></i></button>
@@ -55,15 +55,29 @@
             <form class="modal-content" method="POST" action="{{ route('patients.update', $patient) }}">
                 @csrf
                 @method('PUT')
+                <input type="hidden" name="_patient_form" value="edit">
+                <input type="hidden" name="_patient_id" value="{{ $patient->id }}">
                 <div class="modal-header">
                     <h2 class="modal-title h5">Edit Pasien</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                 </div>
                 <div class="modal-body row g-3">
-                    <div class="col-12"><label class="form-label">Nama</label><input name="name" class="form-control" value="{{ $patient->name }}" required></div>
-                    <div class="col-6"><label class="form-label">Umur</label><input name="age" type="number" min="0" max="120" class="form-control" value="{{ $patient->age }}"></div>
-                    <div class="col-6"><label class="form-label">Gender</label><input name="gender" class="form-control" value="{{ $patient->gender }}"></div>
-                    <div class="col-12"><label class="form-label">Alamat</label><textarea name="address" class="form-control" rows="3">{{ $patient->address }}</textarea></div>
+                    <div class="col-12"><label class="form-label" for="patient_name_{{ $patient->id }}">Nama</label><input id="patient_name_{{ $patient->id }}" name="name" class="form-control @if ((int) old('_patient_id') === $patient->id) @error('name') is-invalid @enderror @endif" value="{{ (int) old('_patient_id') === $patient->id ? old('name', $patient->name) : $patient->name }}" required>@if ((int) old('_patient_id') === $patient->id) @error('name')<div class="invalid-feedback">{{ $message }}</div>@enderror @endif</div>
+                    <div class="col-6"><label class="form-label" for="patient_age_{{ $patient->id }}">Umur</label><input id="patient_age_{{ $patient->id }}" name="age" type="number" min="0" max="120" class="form-control @if ((int) old('_patient_id') === $patient->id) @error('age') is-invalid @enderror @endif" value="{{ (int) old('_patient_id') === $patient->id ? old('age', $patient->age) : $patient->age }}">@if ((int) old('_patient_id') === $patient->id) @error('age')<div class="invalid-feedback">{{ $message }}</div>@enderror @endif</div>
+                    <div class="col-6">
+                        <label class="form-label" for="patient_gender_{{ $patient->id }}">Jenis kelamin</label>
+                        <select id="patient_gender_{{ $patient->id }}" name="gender" class="form-select @if ((int) old('_patient_id') === $patient->id) @error('gender') is-invalid @enderror @endif">
+                            <option value="">Pilih</option>
+                            @if ($patient->gender && ! in_array($patient->gender, ['Laki-laki', 'Perempuan', 'Tidak diketahui'], true))
+                                <option value="{{ $patient->gender }}" @selected((int) old('_patient_id') === $patient->id ? old('gender', $patient->gender) === $patient->gender : true)>{{ $patient->gender }} (data saat ini)</option>
+                            @endif
+                            @foreach (['Laki-laki', 'Perempuan', 'Tidak diketahui'] as $gender)
+                                <option value="{{ $gender }}" @selected((int) old('_patient_id') === $patient->id ? old('gender', $patient->gender) === $gender : $patient->gender === $gender)>{{ $gender }}</option>
+                            @endforeach
+                        </select>
+                        @if ((int) old('_patient_id') === $patient->id) @error('gender')<div class="invalid-feedback">{{ $message }}</div>@enderror @endif
+                    </div>
+                    <div class="col-12"><label class="form-label" for="patient_address_{{ $patient->id }}">Alamat</label><textarea id="patient_address_{{ $patient->id }}" name="address" class="form-control" rows="3">{{ (int) old('_patient_id') === $patient->id ? old('address', $patient->address) : $patient->address }}</textarea></div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>

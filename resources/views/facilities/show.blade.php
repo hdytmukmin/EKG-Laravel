@@ -5,11 +5,12 @@
 @section('page_subtitle', $facility->code)
 
 @section('content')
+    <a class="btn btn-outline-secondary mb-3" href="{{ route('facilities.index') }}"><i class="bi bi-arrow-left me-1"></i>Kembali ke daftar fasilitas</a>
     <div class="row g-4 mb-4">
         <div class="col-12 col-xl-4">
             <div class="panel h-100">
                 <div class="panel-header">
-                    <h2 class="h5 fw-bold mb-0">Informasi Faskes</h2>
+                    <h2 class="h5 fw-bold mb-0">Informasi Fasilitas Kesehatan</h2>
                     @if (auth()->user()->isSuperAdmin())
                         <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#editFacility" title="Edit fasilitas"><i class="bi bi-pencil"></i></button>
                     @endif
@@ -55,7 +56,7 @@
     <div class="panel">
         <div class="panel-header"><h2 class="h5 fw-bold mb-0">Riwayat Sesi</h2></div>
         <div class="panel-body">
-            @include('recordings._sessions-table', ['sessions' => $sessions])
+            @include('recordings._sessions-table', ['sessions' => $sessions, 'origin' => 'facility'])
         </div>
     </div>
 

@@ -47,6 +47,17 @@ class AccessScopeTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_admin_puskesmas_cannot_delete_other_puskesmas_recording(): void
+    {
+        [$admin, $patient, $session] = $this->makeCrossPuskesmasData();
+
+        $this->actingAs($admin)
+            ->delete(route('recordings.destroy', $session))
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('recording_sessions', ['id' => $session->id]);
+    }
+
     /**
      * @return array{0: User, 1: Patient, 2: RecordingSession}
      */

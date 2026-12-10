@@ -45,7 +45,16 @@
                     <td><span class="badge text-bg-{{ $predictionBadge }}">{{ $predictionText }}</span></td>
                     <td>{{ $session->recorded_at?->format('Y-m-d H:i') ?? '-' }}</td>
                     @if ($showActions)
-                        <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ route('recordings.show', $session) }}"><i class="bi bi-eye"></i></a></td>
+                        <td class="text-end">
+                            <div class="btn-group" role="group" aria-label="Aksi sesi {{ $session->id }}">
+                                <a class="btn btn-sm btn-outline-primary" href="{{ route('recordings.show', ['recording' => $session, 'from' => $origin ?? 'recordings']) }}" title="Lihat sesi" aria-label="Lihat sesi"><i class="bi bi-eye"></i></a>
+                                <form method="POST" action="{{ route('recordings.destroy', ['recording' => $session, 'from' => $origin ?? 'recordings']) }}" onsubmit="return confirm('Hapus sesi ini beserta data sinyal dan prediksinya? Tindakan ini tidak dapat dibatalkan.')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button class="btn btn-sm btn-outline-danger rounded-start-0" type="submit" title="Hapus sesi" aria-label="Hapus sesi"><i class="bi bi-trash"></i></button>
+                                </form>
+                            </div>
+                        </td>
                     @endif
                 </tr>
             @empty

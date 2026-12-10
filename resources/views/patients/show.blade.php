@@ -5,6 +5,7 @@
 @section('page_subtitle', 'Riwayat pasien')
 
 @section('content')
+    <a class="btn btn-outline-secondary mb-3" href="{{ route('patients.index') }}"><i class="bi bi-arrow-left me-1"></i>Kembali ke daftar pasien</a>
     @php
         $minimumSamples = max((int) config('ekg.minimum_samples'), 2);
         $allSessionChartData = $sessions->map(function ($session) {
@@ -48,7 +49,7 @@
                     <dl class="row mb-0">
                         <dt class="col-5 text-secondary">Fasilitas Kesehatan</dt><dd class="col-7">{{ $patient->puskesmas?->name }}</dd>
                         <dt class="col-5 text-secondary">Umur</dt><dd class="col-7">{{ $patient->age ?? '-' }}</dd>
-                        <dt class="col-5 text-secondary">Gender</dt><dd class="col-7">{{ $patient->gender ?? '-' }}</dd>
+                        <dt class="col-5 text-secondary">Jenis kelamin</dt><dd class="col-7">{{ $patient->gender ?? '-' }}</dd>
                         <dt class="col-5 text-secondary">Alamat</dt><dd class="col-7">{{ $patient->address ?? '-' }}</dd>
                     </dl>
 
@@ -69,7 +70,7 @@
                             @enderror
                         </div>
                         <div class="mb-3">
-                            <label class="form-label fw-semibold" for="sample_rate">Sample Rate (Hz)</label>
+                            <label class="form-label fw-semibold" for="sample_rate">Laju sampling (Hz)</label>
                             <input class="form-control @error('sample_rate') is-invalid @enderror" type="number" id="sample_rate" name="sample_rate" min="1" max="5000" value="{{ old('sample_rate') }}" placeholder="Otomatis jika kosong">
                             <div class="form-text">Jika kosong, grafik menggunakan estimasi laju sampling dari model.</div>
                             @error('sample_rate')
@@ -100,14 +101,16 @@
         @endif
     </div>
 
-    @if ($firstRawSession)
+    @if ($sessions->isNotEmpty())
     <div class="panel mt-4">
         <div class="panel-header"><h2 class="h5 fw-bold mb-0">Riwayat Sesi</h2></div>
         <div class="panel-body">
-            @include('recordings._sessions-table', ['sessions' => $sessions])
+            @include('recordings._sessions-table', ['sessions' => $sessions, 'origin' => 'patient'])
         </div>
     </div>
+    @endif
 
+    @if ($firstRawSession)
     <div class="panel mt-4">
         <div class="panel-header">
             <h2 class="h5 fw-bold mb-0">Visualisasi Sinyal EKG</h2>

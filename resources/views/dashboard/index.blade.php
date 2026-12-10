@@ -27,10 +27,6 @@
                             <span>Alat Terdaftar</span>
                             <span class="badge text-bg-primary">{{ $devices->count() }}</span>
                         </div>
-                        <div class="status-row">
-                            <span>Mode Aplikasi</span>
-                            <span class="badge text-bg-primary">Laravel</span>
-                        </div>
                     </div>
                 </div>
             </div>

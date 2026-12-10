@@ -8,6 +8,7 @@ use App\Models\RecordingSession;
 use App\Support\AccessScope;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Throwable;
 
 class PatientController extends Controller
@@ -55,7 +56,7 @@ class PatientController extends Controller
                 : ['nullable'],
             'name' => ['required', 'string', 'max:255'],
             'age' => ['nullable', 'integer', 'min:0', 'max:120'],
-            'gender' => ['nullable', 'string', 'max:32'],
+            'gender' => ['nullable', Rule::in(['Laki-laki', 'Perempuan', 'Tidak diketahui'])],
             'address' => ['nullable', 'string', 'max:255'],
         ]);
 
@@ -95,15 +96,17 @@ class PatientController extends Controller
 
     public function update(Request $request, string $patient)
     {
+        $record = AccessScope::apply(Patient::query(), $request->user())->findOrFail($patient);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'age' => ['nullable', 'integer', 'min:0', 'max:120'],
-            'gender' => ['nullable', 'string', 'max:32'],
+            'gender' => ['nullable', Rule::in(array_unique(array_filter([
+                'Laki-laki', 'Perempuan', 'Tidak diketahui', $record->gender,
+            ])))],
             'address' => ['nullable', 'string', 'max:255'],
         ]);
 
         try {
-            $record = AccessScope::apply(Patient::query(), $request->user())->findOrFail($patient);
             $record->update([
                 'name' => $data['name'],
                 'age' => $data['age'] ?? null,
@@ -111,10 +114,12 @@ class PatientController extends Controller
                 'address' => $data['address'] ?? null,
             ]);
         } catch (Throwable $exception) {
-            return redirect()->back()->with('error', 'Data pasien gagal diperbarui: '.$exception->getMessage());
+            report($exception);
+
+            return redirect()->back()->with('error', 'Data pasien gagal diperbarui. Silakan periksa kembali data yang dimasukkan.');
         }
 
-        return redirect()->back()->with('success', 'Data pasien berhasil diperbarui.');
+        return redirect()->route('patients.index')->with('success', 'Data pasien berhasil diperbarui.');
     }
 
     public function destroy(Request $request, string $patient)
@@ -122,7 +127,9 @@ class PatientController extends Controller
         try {
             AccessScope::apply(Patient::query(), $request->user())->findOrFail($patient)->delete();
         } catch (Throwable $exception) {
-            return redirect()->back()->with('error', 'Data pasien gagal dihapus: '.$exception->getMessage());
+            report($exception);
+
+            return redirect()->route('patients.index')->with('error', 'Data pasien gagal dihapus. Pasien mungkin masih memiliki sesi rekaman.');
         }
 
         return redirect()->route('patients.index')->with('success', 'Data pasien berhasil dihapus.');

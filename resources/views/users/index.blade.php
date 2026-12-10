@@ -15,7 +15,7 @@
         <div class="panel-body">
             <form method="GET" class="row g-2 align-items-end">
                 <div class="col-12 col-lg-5">
-                    <label class="form-label small text-secondary">Search</label>
+                    <label class="form-label small text-secondary">Pencarian</label>
                     <div class="input-group">
                         <span class="input-group-text"><i class="bi bi-search"></i></span>
                         <input type="search" name="q" class="form-control" value="{{ request('q') }}" placeholder="Nama, email, atau fasilitas kesehatan">
@@ -38,7 +38,7 @@
                     </select>
                 </div>
                 <div class="col-12 col-lg-2 d-grid">
-                    <button class="btn btn-primary" type="submit" title="Terapkan filter"><i class="bi bi-funnel"></i></button>
+                    <button class="btn btn-primary" type="submit"><i class="bi bi-funnel me-1"></i>Terapkan</button>
                 </div>
             </form>
 

@@ -20,6 +20,7 @@
     @php($ekgWidth = min(max((int) ceil($duration * 220), 1100), 30000))
     @php($predictionProcessing = $prediction?->isProcessing() ?? false)
     @php($predictionText = $signalInsufficient ? 'Belum tersedia' : ($prediction?->displayLabel() ?? 'Belum tersedia'))
+    @php($origin = in_array(request()->query('from'), ['patient', 'facility'], true) ? request()->query('from') : 'recordings')
 
     <div class="row g-3 mb-4">
         <div class="col-12 col-md-4">
@@ -131,9 +132,53 @@
                     <div id="predictionStatusMessage" class="alert alert-warning small mt-3 mb-0 {{ $prediction?->error_message && ! $signalInsufficient ? '' : 'd-none' }}">
                         <i id="predictionStatusIcon" class="bi {{ $predictionProcessing ? 'bi-hourglass-split' : 'bi-exclamation-triangle' }} me-1"></i><span id="predictionStatusText">{{ $prediction?->error_message }}</span>
                     </div>
-                    <a class="btn btn-outline-primary w-100 mt-3" href="{{ route('recordings.index') }}"><i class="bi bi-arrow-left me-1"></i>Kembali</a>
+                    <div class="d-grid gap-2 mt-3">
+                        <button class="btn btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#editRecording"><i class="bi bi-pencil me-1"></i>Edit informasi sesi</button>
+                        <form method="POST" action="{{ route('recordings.destroy', ['recording' => $recording, 'from' => $origin]) }}" onsubmit="return confirm('Hapus sesi ini beserta data sinyal dan prediksinya? Tindakan ini tidak dapat dibatalkan.')">
+                            @csrf
+                            @method('DELETE')
+                            <button class="btn btn-outline-danger w-100" type="submit"><i class="bi bi-trash me-1"></i>Hapus sesi</button>
+                        </form>
+                        @if ($origin === 'patient')
+                            <a class="btn btn-outline-primary" href="{{ route('patients.show', $recording->patient_id) }}"><i class="bi bi-arrow-left me-1"></i>Kembali ke detail pasien</a>
+                        @elseif ($origin === 'facility')
+                            <a class="btn btn-outline-primary" href="{{ route('facilities.show', $recording->puskesmas_id) }}"><i class="bi bi-arrow-left me-1"></i>Kembali ke fasilitas kesehatan</a>
+                        @else
+                            <a class="btn btn-outline-primary" href="{{ route('recordings.index') }}"><i class="bi bi-arrow-left me-1"></i>Kembali ke daftar sesi</a>
+                        @endif
+                    </div>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="editRecording" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <form class="modal-content" method="POST" action="{{ route('recordings.update', ['recording' => $recording, 'from' => $origin]) }}">
+                @csrf
+                @method('PUT')
+                <div class="modal-header">
+                    <h2 class="modal-title h5">Edit informasi sesi</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label" for="recorded_at">Waktu rekaman</label>
+                        <input class="form-control @error('recorded_at') is-invalid @enderror" type="datetime-local" id="recorded_at" name="recorded_at" value="{{ old('recorded_at', $recording->recorded_at?->format('Y-m-d\\TH:i')) }}" required>
+                        @error('recorded_at')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+                    <div>
+                        <label class="form-label" for="recording_notes">Catatan</label>
+                        <textarea class="form-control @error('notes') is-invalid @enderror" id="recording_notes" name="notes" rows="3" maxlength="2000">{{ old('notes', $recording->notes) }}</textarea>
+                        @error('notes')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+                    <p class="form-text mb-0 mt-2">Data sinyal dan hasil prediksi tidak berubah.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Simpan</button>
+                </div>
+            </form>
         </div>
     </div>
 @endsection
@@ -379,4 +424,9 @@
     }
 </script>
 @endpush
+@endif
+@if ($errors->has('recorded_at') || $errors->has('notes'))
+    @push('scripts')
+        <script>new bootstrap.Modal(document.getElementById('editRecording')).show();</script>
+    @endpush
 @endif

@@ -18,6 +18,7 @@ class RecordingSession extends Model
         'recorded_at',
         'status',
         'source',
+        'source_file_path',
         'notes',
     ];
 

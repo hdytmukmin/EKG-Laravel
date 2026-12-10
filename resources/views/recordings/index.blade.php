@@ -7,12 +7,7 @@
 @section('content')
     <section class="page-hero">
         <div class="hero-kicker"><i class="bi bi-clipboard2-pulse"></i> Rekaman EKG</div>
-        <h2>Sesi pemeriksaan EKG</h2>
-        <div class="hero-actions">
-            <span class="hero-chip"><i class="bi bi-funnel"></i> Filter</span>
-            <span class="hero-chip"><i class="bi bi-graph-up"></i> Grafik</span>
-            <span class="hero-chip"><i class="bi bi-shield-check"></i> Akses role</span>
-        </div>
+        <h2>Riwayat sesi pemeriksaan</h2>
     </section>
 
     <div class="row g-3 mb-4">
@@ -57,12 +52,11 @@
     <div class="panel">
         <div class="panel-header">
             <h2 class="h5 fw-bold mb-0">Daftar Sesi Rekaman</h2>
-            <span class="text-secondary small"><i class="bi bi-funnel me-1"></i>Filter</span>
         </div>
         <div class="panel-body">
             <form method="GET" class="table-toolbar row g-2 align-items-end">
                 <div class="col-12 col-xl-4">
-                    <label class="form-label small text-secondary">Search</label>
+                    <label class="form-label small text-secondary">Pencarian</label>
                     <div class="input-group">
                         <span class="input-group-text"><i class="bi bi-search"></i></span>
                         <input type="search" name="q" class="form-control" value="{{ request('q') }}" placeholder="Pasien, fasilitas kesehatan, atau alat">
@@ -99,7 +93,7 @@
                     <label class="form-label small text-secondary">Status Sesi</label>
                     <select name="status" class="form-select">
                         <option value="">Semua</option>
-                        <option value="completed" @selected(request('status') === 'completed')>Completed</option>
+                        <option value="completed" @selected(request('status') === 'completed')>Selesai</option>
                         <option value="draft" @selected(request('status') === 'draft')>Draft</option>
                     </select>
                 </div>
@@ -130,10 +124,10 @@
                     </select>
                 </div>
                 <div class="col-6 col-md-3 col-xl-2 d-grid">
-                    <button class="btn btn-primary" type="submit" title="Terapkan filter"><i class="bi bi-funnel"></i></button>
+                    <button class="btn btn-primary" type="submit"><i class="bi bi-funnel me-1"></i>Terapkan</button>
                 </div>
                 <div class="col-12 col-xl-2 d-grid">
-                    <a class="btn btn-outline-secondary" href="{{ route('recordings.index') }}" title="Reset filter"><i class="bi bi-arrow-counterclockwise"></i></a>
+                    <a class="btn btn-outline-secondary" href="{{ route('recordings.index') }}"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</a>
                 </div>
             </form>
 

@@ -1,14 +1,18 @@
 <form method="GET" class="row g-2 align-items-end">
     <div class="col-12 col-lg-4">
-        <label class="form-label small text-secondary">Search</label>
+        <label class="form-label small text-secondary">Pencarian</label>
         <div class="input-group">
             <span class="input-group-text"><i class="bi bi-search"></i></span>
             <input type="search" name="q" class="form-control" value="{{ request('q') }}" placeholder="Nama, alamat, BPM, tanggal">
         </div>
     </div>
     <div class="col-6 col-lg-2">
-        <label class="form-label small text-secondary">Gender</label>
-        <input name="jk" class="form-control" value="{{ request('jk') }}" placeholder="L/P">
+        <label class="form-label small text-secondary">Jenis kelamin</label>
+        <select name="jk" class="form-select">
+            <option value="">Semua</option>
+            <option value="Laki-laki" @selected(request('jk') === 'Laki-laki')>Laki-laki</option>
+            <option value="Perempuan" @selected(request('jk') === 'Perempuan')>Perempuan</option>
+        </select>
     </div>
     <div class="col-6 col-lg-2">
         <label class="form-label small text-secondary">Status</label>
@@ -35,6 +39,6 @@
         </select>
     </div>
     <div class="col-6 col-lg-1 d-grid">
-        <button class="btn btn-primary" type="submit" title="Terapkan filter"><i class="bi bi-funnel"></i></button>
+        <button class="btn btn-primary" type="submit"><i class="bi bi-funnel me-1"></i>Terapkan</button>
     </div>
 </form>

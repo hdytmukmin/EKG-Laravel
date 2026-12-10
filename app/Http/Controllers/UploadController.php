@@ -51,13 +51,14 @@ class UploadController extends Controller
                 throw new \RuntimeException('File CSV tidak berhasil disimpan.');
             }
 
-            $session = DB::transaction(function () use ($patient, $rawValues, $sampleCount, $sampleRate, $processed, $message) {
+            $session = DB::transaction(function () use ($patient, $rawValues, $sampleCount, $sampleRate, $processed, $message, $path) {
                 $session = RecordingSession::create([
                     'puskesmas_id' => $patient->puskesmas_id,
                     'patient_id' => $patient->id,
                     'recorded_at' => now(),
                     'status' => 'completed',
                     'source' => 'upload',
+                    'source_file_path' => $path,
                     'notes' => 'Import CSV lokal',
                 ]);
 

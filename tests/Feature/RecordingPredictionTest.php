@@ -197,7 +197,100 @@ class RecordingPredictionTest extends TestCase
         }
     }
 
-    private function recordWithLabel(Patient $patient, string $label, int $daysAgo = 0): void
+    public function test_patient_gender_uses_supported_choices(): void
+    {
+        $patient = $this->createPatientAndSignIn();
+        $facility = Puskesmas::findOrFail($patient->puskesmas_id);
+
+        $this->post(route('patients.store'), [
+            'puskesmas_id' => $facility->id,
+            'name' => 'Pasien Baru',
+            'gender' => 'Perempuan',
+        ])->assertRedirect(route('patients.index'));
+
+        $this->assertDatabaseHas('patients', ['name' => 'Pasien Baru', 'gender' => 'Perempuan']);
+
+        $this->from(route('patients.index'))->post(route('patients.store'), [
+            'puskesmas_id' => $facility->id,
+            'name' => 'Pilihan Tidak Valid',
+            'gender' => 'Female',
+        ])->assertSessionHasErrors('gender');
+
+        $this->assertDatabaseMissing('patients', ['name' => 'Pilihan Tidak Valid']);
+    }
+
+    public function test_recording_metadata_can_be_corrected_and_session_can_be_deleted(): void
+    {
+        $patient = $this->createPatientAndSignIn();
+        $session = $this->recordWithLabel($patient, 'NON_AF');
+        $recordedAt = now()->subDays(2)->startOfMinute();
+
+        $this->put(route('recordings.update', ['recording' => $session, 'from' => 'patient']), [
+            'recorded_at' => $recordedAt->format('Y-m-d H:i:s'),
+            'notes' => 'Waktu pemeriksaan dikoreksi',
+        ])->assertRedirect(route('patients.show', $patient));
+
+        $this->assertDatabaseHas('recording_sessions', [
+            'id' => $session->id,
+            'recorded_at' => $recordedAt->format('Y-m-d H:i:s'),
+            'notes' => 'Waktu pemeriksaan dikoreksi',
+        ]);
+        $this->assertDatabaseHas('predictions', ['recording_session_id' => $session->id, 'label' => 'NON_AF']);
+
+        $this->delete(route('recordings.destroy', ['recording' => $session, 'from' => 'patient']))
+            ->assertRedirect(route('patients.show', $patient));
+
+        $this->assertDatabaseMissing('recording_sessions', ['id' => $session->id]);
+        $this->assertDatabaseMissing('ekg_raw_signals', ['recording_session_id' => $session->id]);
+        $this->assertDatabaseMissing('ekg_features', ['recording_session_id' => $session->id]);
+        $this->assertDatabaseMissing('predictions', ['recording_session_id' => $session->id]);
+    }
+
+    public function test_patient_history_keeps_low_sample_sessions_visible_without_a_chart(): void
+    {
+        config(['ekg.minimum_samples' => 1000]);
+        $patient = $this->createPatientAndSignIn();
+        $session = $patient->recordingSessions()->create([
+            'puskesmas_id' => $patient->puskesmas_id,
+            'recorded_at' => now(),
+            'status' => 'completed',
+            'source' => 'test',
+        ]);
+        $session->rawSignal()->create([
+            'voltage_values' => array_fill(0, 999, 0.1),
+            'sample_rate' => 200,
+            'total_samples' => 999,
+        ]);
+
+        $this->get(route('patients.show', $patient))
+            ->assertOk()
+            ->assertSee('#'.$session->id)
+            ->assertSee('Hapus sesi')
+            ->assertDontSee('<canvas id="patientEkgChart">', false);
+    }
+
+    public function test_deleting_uploaded_session_removes_its_source_csv(): void
+    {
+        Storage::fake();
+        Queue::fake();
+        $patient = $this->createPatientAndSignIn();
+
+        $this->post(route('patients.upload', $patient), [
+            'file' => UploadedFile::fake()->createWithContent('ekg.csv', "0.1\n0.2\n"),
+        ])->assertRedirect();
+
+        $session = RecordingSession::query()->where('patient_id', $patient->id)->firstOrFail();
+        $sourceFilePath = $session->source_file_path;
+        $this->assertNotEmpty($sourceFilePath);
+        Storage::assertExists($sourceFilePath);
+
+        $this->delete(route('recordings.destroy', $session))->assertRedirect(route('recordings.index'));
+
+        Storage::assertMissing($sourceFilePath);
+        $this->assertDatabaseMissing('recording_sessions', ['id' => $session->id]);
+    }
+
+    private function recordWithLabel(Patient $patient, string $label, int $daysAgo = 0): RecordingSession
     {
         $session = $patient->recordingSessions()->create([
             'puskesmas_id' => $patient->puskesmas_id,
@@ -207,6 +300,8 @@ class RecordingPredictionTest extends TestCase
         ]);
         $session->rawSignal()->create(['voltage_values' => [], 'total_samples' => max((int) config('ekg.minimum_samples'), 2)]);
         $session->prediction()->create(['label' => $label]);
+
+        return $session;
     }
 
     private function createPatientAndSignIn(): Patient

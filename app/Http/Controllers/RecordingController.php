@@ -11,6 +11,8 @@ use App\Support\AccessScope;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 class RecordingController extends Controller
 {
@@ -97,6 +99,86 @@ class RecordingController extends Controller
             ->findOrFail($recording->id);
 
         return view('recordings.show', compact('recording'));
+    }
+
+    public function update(Request $request, RecordingSession $recording)
+    {
+        $recording = RecordingSession::query()
+            ->visibleTo($request->user())
+            ->findOrFail($recording->id);
+
+        $data = $request->validate([
+            'recorded_at' => ['required', 'date'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        try {
+            $recording->update([
+                'recorded_at' => $data['recorded_at'],
+                'notes' => $data['notes'] ?? null,
+            ]);
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return $this->recordingRedirect($request, $recording)
+                ->with('error', 'Informasi sesi gagal diperbarui. Silakan coba kembali.');
+        }
+
+        return $this->recordingRedirect($request, $recording)
+            ->with('success', 'Informasi sesi berhasil diperbarui.');
+    }
+
+    public function destroy(Request $request, RecordingSession $recording)
+    {
+        $recording = RecordingSession::query()
+            ->visibleTo($request->user())
+            ->with('patient')
+            ->findOrFail($recording->id);
+        $patientId = $recording->patient_id;
+        $facilityId = $recording->puskesmas_id;
+        $sourceFilePath = $recording->source_file_path;
+
+        try {
+            $recording->delete();
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return $this->recordingRedirect($request, $recording)
+                ->with('error', 'Sesi gagal dihapus. Silakan coba kembali.');
+        }
+
+        if ($sourceFilePath) {
+            try {
+                Storage::disk(config('filesystems.default'))->delete($sourceFilePath);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
+
+        if ($request->query('from') === 'patient' && $patientId) {
+            return redirect()->route('patients.show', $patientId)
+                ->with('success', 'Sesi dan data terkait berhasil dihapus.');
+        }
+
+        if ($request->query('from') === 'facility' && $facilityId) {
+            return redirect()->route('facilities.show', $facilityId)
+                ->with('success', 'Sesi dan data terkait berhasil dihapus.');
+        }
+
+        return redirect()->route('recordings.index')->with('success', 'Sesi dan data terkait berhasil dihapus.');
+    }
+
+    private function recordingRedirect(Request $request, RecordingSession $recording)
+    {
+        if ($request->query('from') === 'patient') {
+            return redirect()->route('patients.show', $recording->patient_id);
+        }
+
+        if ($request->query('from') === 'facility') {
+            return redirect()->route('facilities.show', $recording->puskesmas_id);
+        }
+
+        return redirect()->route('recordings.show', ['recording' => $recording, 'from' => $request->query('from')]);
     }
 
     public function chartData(Request $request, RecordingSession $recording): JsonResponse
